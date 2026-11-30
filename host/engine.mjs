@@ -10,7 +10,7 @@
 //
 // Three things here are computed, not asked: an event's depth (the rule is `Comms.Fold::depthOf`),
 // a member's standing at creation, and the power a change of power leaves. Each is named where it occurs.
-import { ATTACHMENT_BYTES_MAX, decodeContent, KIND, readGeo, readPoll, readVote, ROWS } from "./content.mjs";
+import { ATTACHMENT_BYTES_MAX, CALL, decodeContent, KIND, readGeo, readPoll, readVote, ROWS } from "./content.mjs";
 import { ACTION, ZERO, decode, encode, hex, isZero } from "./event.mjs";
 
 const ABSENT = Object.freeze({ status: 0, power: 0 });
@@ -733,6 +733,8 @@ export function open({ identity, device, kernel, hash, store, signer, verdict, t
         // A location or a poll `messages` leaves out, its text not being one, is not counted either.
         if (content.kind === KIND.location && !readGeo(content.text)) continue;
         if ((content.kind === KIND.poll || content.kind === KIND.pollMany) && !readPoll(content.text)) continue;
+        // A call is news only if it was never picked up: missed or cancelled (decision 41).
+        if (content.kind === KIND.call && !(content.outcome === CALL.missed || content.outcome === CALL.cancelled)) continue;
         count += 1;
         if (content.kind === KIND.thread) threads[hex(content.relates)] = (threads[hex(content.relates)] ?? 0) + 1;
         // A contact card's one mention is the person it shares, not a notice to them.

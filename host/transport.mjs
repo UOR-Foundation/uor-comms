@@ -19,7 +19,7 @@ import { ACTION, decode, hex } from "./event.mjs";
 
 const encoder = new TextEncoder();
 const DOMAIN = "uor-comms rendezvous v1";
-// v2 signs the channel too (`Comms.Channel::proofAccepted`, decision 41): a v1 proof is refused.
+// v2 signs the channel too (`Comms.Channel::proofAccepted`, decision 42): a v1 proof is refused.
 const PROOF = encoder.encode("uor-comms peer proof v2");
 const HOUR = 3_600_000;
 const SHARED = new Set([1, 2]); // invited, joined
