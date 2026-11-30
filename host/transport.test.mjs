@@ -4,6 +4,7 @@
 // Run with:  node --test host/transport.test.mjs   (needs Playwright's Chromium)
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
+import { decodeContent, KIND } from "./content.mjs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +61,7 @@ window.setup = async (name, other, holds = true, lossy = false, { refuse = [], f
   const marks = new Map();
   const settings = { picture: null, open };
   const events = [];
+  const sentContent = [];
   const listeners = new Set();
   const store = memoryStore(hash);
   const engine = {
@@ -76,6 +78,9 @@ window.setup = async (name, other, holds = true, lossy = false, { refuse = [], f
     },
     receipts: () => [...marks.values()],
     isOpen: () => settings.open,
+    // A direct room for calls' records; what the engine is asked to send is kept to look at.
+    findDirect: () => room,
+    send: async (_room, bytes) => { sentContent.push(Array.from(bytes)); return hash(bytes); },
     // Comms.Call::step as the model states it; the kernel's own answer is checked in host/test.mjs.
     callStep: async (state, signal) => ["idle", "calling", "ringing", "connected", "ended"][
       state >= 4 || signal === 4 ? 4 : state === 0 ? (signal === 0 ? 1 : signal === 1 ? 2 : 0) : state === 1 ? (signal === 3 ? 3 : 1) : state === 2 ? (signal === 2 ? 3 : 2) : 3],
@@ -158,7 +163,7 @@ window.setup = async (name, other, holds = true, lossy = false, { refuse = [], f
       ? { asking: settings.asking === true, invite: 50, redact: 50, members: new Map(members.map((m) => [m, { status: 2, power: window.powers[m] ?? 0 }])) }
       : null) });
   transport.bind(engine);
-  window.peer = { engine, transport, store, events, contents, marks, settings, room, hash, text, hex, unhex, book };
+  window.peer = { engine, transport, store, events, contents, marks, settings, room, hash, text, hex, unhex, book, sentContent };
   window.markRead = async (address) => {
     const receipt = { room, identity, device, address: Uint8Array.from(address), signature: new Uint8Array(64) };
     await engine.receiveReceipt(receipt);
@@ -913,6 +918,11 @@ test("a call: rings every device, is answered with audio both ways, declined, mi
   await until(ana, first, "ended");
   await until(bo, first, "ended");
   assert.equal(await bo.tab.evaluate((i) => window.last(i).reason, first), "hung up");
+  // The caller's engine leaves a sealed record in the chat (decision 40): answered, voice, with its length.
+  const records = async (side) => (await side.tab.evaluate(() => window.peer.sentContent)).map((b) => decodeContent(Uint8Array.from(b))).filter((c) => c.kind === KIND.call);
+  await ana.tab.waitForFunction(() => window.peer.sentContent.length >= 1, null, { timeout: 5_000 });
+  assert.deepEqual((await records(ana)).map((r) => [r.outcome, r.video, r.duration >= 0]), [[0, false, true]]);
+  assert.deepEqual(await records(bo), []); // only the caller records
 
   // 2. Declined: Bo hangs up while it rings.
   const second = await ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity);
@@ -920,6 +930,8 @@ test("a call: rings every device, is answered with audio both ways, declined, mi
   await bo.tab.evaluate((i) => window.peer.transport.calls.hangUp(i), second);
   await until(ana, second, "ended");
   assert.equal(await ana.tab.evaluate((i) => window.last(i).reason, second), "declined");
+  await ana.tab.waitForFunction(() => window.peer.sentContent.length >= 2, null, { timeout: 5_000 });
+  assert.deepEqual((await records(ana)).at(-1).outcome, 2); // declined, no duration
 
   // 3. Missed: nobody answers within ringFor (4 s here, 45 s by default).
   const third = await ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity);
@@ -927,6 +939,8 @@ test("a call: rings every device, is answered with audio both ways, declined, mi
   await until(ana, third, "ended");
   await until(bo, third, "ended");
   assert.deepEqual([await ana.tab.evaluate((i) => window.last(i).reason, third), await bo.tab.evaluate((i) => window.last(i).reason, third)], ["missed", "missed"]);
+  await ana.tab.waitForFunction(() => window.peer.sentContent.length >= 3, null, { timeout: 5_000 });
+  assert.deepEqual([(await records(ana)).at(-1).outcome, (await records(ana)).at(-1).duration], [1, 0]); // missed
 
   // 4. Both call at once. Whichever way the rings cross (one start may even find the other's ring already
   // there and be refused as busy), exactly one call is left: calling on one side, ringing on the other.

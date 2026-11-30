@@ -1534,3 +1534,28 @@ test("a call's every step is the kernel's: Comms.Call::step for each of five sta
     assert.equal(await ada.engine.callStep(state, signal), names[model(state, signal)], `state ${state}, signal ${signal}`);
   }
 });
+
+test("the kernel reads a call record and refuses one that breaks its rules (decision 40)", async () => {
+  const { CALL } = await import("./content.mjs");
+  const at = (fields) => kernel.content(encodeContent({ kind: KIND.call, sent: 1_800_000_000_000, ...fields }));
+  assert.equal(await at({ outcome: CALL.answered, duration: 185 }), "call");
+  assert.equal(await at({ outcome: CALL.missed }), "call");
+  assert.equal(await at({ outcome: CALL.declined, video: true }), "call");
+  assert.equal(await at({ outcome: CALL.missed, duration: 5 }), "refused"); // only an answered call has a length
+  assert.equal(await at({ outcome: CALL.answered, duration: 86_401 }), "refused"); // a day at most
+  assert.equal(await at({ outcome: 4 }), "refused");
+  assert.equal(await at({ outcome: CALL.answered, relates: hash(text("a message")) }), "refused"); // it answers no message
+  const record = encodeContent({ kind: KIND.call, sent: 1, outcome: CALL.answered, duration: 3 });
+  assert.equal(await kernel.content(record.slice(0, -1)), "refused"); // one byte short
+  assert.equal(decodeContent(record).duration, 3);
+  // A record sent in a chat is a row of its own in messages, and counts as unread for the other side.
+  const wire = direct();
+  const [ada, ben] = [await peer("ada", wire), await peer("ben", wire)];
+  const room = await ada.engine.createDirect(ben.identity);
+  await ben.engine.join(room);
+  await ada.engine.send(room, encodeContent({ kind: KIND.call, sent: 1_800_000_000_000, outcome: CALL.missed }));
+  for (const e of ben.engine.timeline(room, { limit: 1000 }).events) if (e.action === ACTION.send) await ben.engine.content(e.content);
+  const rows = (await ben.engine.messages(room)).messages;
+  assert.deepEqual(rows.map((m) => m.call), [{ outcome: CALL.missed, video: false, duration: 0 }]);
+  assert.equal((await ben.engine.unread(room)).count, 1);
+});

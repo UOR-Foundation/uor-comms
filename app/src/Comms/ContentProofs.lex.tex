@@ -287,7 +287,7 @@ theorem{
 theorem{
   name: aKnownKindOfVersionOneIsNotNewer,
   parameters: [version : Nat, kind : Nat],
-  statement: (((version =? 1) && ((kind <=? 15) && (Comms.Content::newer version kind))) = false),
+  statement: (((version =? 1) && ((kind <=? 16) && (Comms.Content::newer version kind))) = false),
   proof: linear_arithmetic{definitions: [Comms.Content::newer]},
   axioms: [Quot.sound, propext]
 }
@@ -311,7 +311,7 @@ theorem{
 theorem{
   name: anUnknownKindOfVersionOneIsNewer,
   parameters: [version : Nat, kind : Nat],
-  statement: (((version =? 1) && ((15 <? kind) && (not (Comms.Content::newer version kind)))) = false),
+  statement: (((version =? 1) && ((16 <? kind) && (not (Comms.Content::newer version kind)))) = false),
   proof: linear_arithmetic{definitions: [Comms.Content::newer]},
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -579,5 +579,45 @@ theorem{
   proof: linear_arithmetic{definitions: [Comms.Content::newer, Comms.Content::pollAllowed]},
   axioms: [Quot.sound, propext]
 }
+theorem{
+  name: onlyAnAnsweredCallHasADuration,
+  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  statement: (((not (outcome =? 0)) && ((0 <? duration) && (Comms.Content::callAllowed version kind relates outcome video duration))) = false),
+  proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: aCallLastsAtMostADay,
+  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  statement: (((86400 <? duration) && (Comms.Content::callAllowed version kind relates outcome video duration)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: aCallRecordAnswersNoMessage,
+  parameters: [version : Nat, kind : Nat, outcome : Nat, video : Nat, duration : Nat],
+  statement: ((Comms.Content::callAllowed version kind 1 outcome video duration) = false),
+  proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: aCallEndsInOneOfFourWays,
+  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  statement: ((((3 <? outcome) || (1 <? video)) && (Comms.Content::callAllowed version kind relates outcome video duration)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: onlyKindSixteenIsACallRecord,
+  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  statement: (((not (kind =? 16)) && (Comms.Content::callAllowed version kind relates outcome video duration)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
+  axioms: [Quot.sound, propext]
+}
+
 \end{semanticmodule}
 \end{lexlean}
