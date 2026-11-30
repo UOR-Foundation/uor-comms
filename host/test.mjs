@@ -243,6 +243,18 @@ test("a page can load every engine module: no import or from stands before a quo
   for (const name of MODULES) {
     assert.deepEqual(refused(await readFile(new URL(name, import.meta.url), "utf8")), [], name);
   }
+  // Every module a published module imports is published too: a page loads only what the manifest names
+  // (#71 imported calls.mjs, which was not, and its version loaded nowhere).
+  const lock = JSON.parse(await readFile(new URL("./vendor/noble/noble.lock", import.meta.url), "utf8"));
+  const published = new Set([...MODULES, ...Object.keys(lock.files).map((f) => "vendor/noble/" + f)]);
+  for (const name of MODULES) {
+    for (const l of (await readFile(new URL(name, import.meta.url), "utf8")).split("\n")) {
+      const m = l.match(line);
+      if (!m) continue;
+      const target = new URL(m[4], new URL(name, "file:///host/")).pathname.replace(/^\/host\//, "");
+      assert.ok(published.has(target), `${name} imports ${m[4]}, which is not published`);
+    }
+  }
   // The rule does refuse what it is for: a list naming a field with that word, a dynamic import, a bare specifier.
   const [word, verb] = ["fr" + "om", "imp" + "ort"];
   assert.equal(refused(`const FIELDS = ["room", "${word}", "device"];`).length, 1);
