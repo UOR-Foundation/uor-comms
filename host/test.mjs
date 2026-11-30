@@ -1534,6 +1534,41 @@ test("publishing the same files from a later commit keeps the version's manifest
   assert.equal(JSON.parse(await get(at(dir, "third", "engine", third.latest, "manifest.json"), "utf8")).commit, "d00d");
 });
 
+test("a peer's proof is accepted only for the channel it names: the kernel compares both fingerprints", async () => {
+  const end = (n) => new Uint8Array(32).fill(n);
+  const [a, b, mitm] = [end(1), end(2), end(9)];
+  // Signed a's end and b's; this device sees the channel as a to b.
+  assert.equal(await kernel.channelProof(true, a, a, b, b), true);
+  assert.equal(await kernel.channelProof(false, a, a, b, b), false); // the signature does not check
+  assert.equal(await kernel.channelProof(true, a, mitm, b, b), false); // made on a channel with another sender end
+  assert.equal(await kernel.channelProof(true, a, a, b, mitm), false); // made for another receiver
+  // Differing only in the last byte of one word is still another fingerprint.
+  const almost = end(1); almost[31] = 0;
+  assert.equal(await kernel.channelProof(true, a, almost, b, b), false);
+  // The engine refuses anything that is not four 32-byte fingerprints before it asks.
+  const wire = direct();
+  const { engine } = await peer("channel", wire);
+  assert.equal(await engine.channelProofAccepted({ signatureValid: true, signedSender: a, channelSender: a, signedReceiver: b, channelReceiver: b }), true);
+  assert.equal(await engine.channelProofAccepted({ signatureValid: true, signedSender: null, channelSender: a, signedReceiver: b, channelReceiver: b }), false);
+  assert.equal(await engine.channelProofAccepted({ signatureValid: true, signedSender: a.subarray(1), channelSender: a, signedReceiver: b, channelReceiver: b }), false);
+});
+
+test("a session description's fingerprint is read as 32 bytes, and the proof signs both ends of the channel", async () => {
+  const { fingerprintOf, proofBytes } = await import("./transport.mjs");
+  const hexPairs = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(2, "0").toUpperCase()).join(":");
+  const sdp = `v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\na=fingerprint:sha-256 ${hexPairs}\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n`;
+  assert.deepEqual([...fingerprintOf(sdp)], Array.from({ length: 32 }, (_, i) => i));
+  assert.equal(fingerprintOf("v=0\r\na=fingerprint:sha-1 00:11\r\n"), null); // only SHA-256 names an end
+  assert.equal(fingerprintOf(undefined), null);
+  const nonce = new Uint8Array(32).fill(7), own = new Uint8Array(32).fill(1), other = new Uint8Array(32).fill(2);
+  const signed = proofBytes(nonce, own, other);
+  const label = new TextEncoder().encode("uor-comms peer proof v2");
+  assert.deepEqual([...signed.subarray(0, label.length)], [...label]);
+  assert.deepEqual([...signed.subarray(label.length)], [...nonce, ...own, ...other]);
+  // Swapping the ends is another statement: a proof cannot be replayed from the other side of a channel.
+  assert.notDeepEqual([...proofBytes(nonce, other, own)], [...signed]);
+});
+
 test("a call's every step is the kernel's: Comms.Call::step for each of five states and five signals", async () => {
   const wire = direct();
   const ada = await peer("ada", wire);

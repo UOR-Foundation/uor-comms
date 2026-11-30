@@ -1,0 +1,34 @@
+\begin{lexlean}{Comms.Budget}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Boolean}
+\begin{semanticmodule}
+definition{
+  name: mayQueue,
+  parameters: [fromSource : Nat, total : Nat, perSource : Nat, capacity : Nat],
+  result: Bool,
+  body: ((fromSource <? perSource) && (total <? capacity))
+}
+
+definition{
+  name: relayAdmits,
+  parameters: [forwarding : Nat, capacity : Nat],
+  result: Bool,
+  body: (forwarding <? capacity)
+}
+
+definition{
+  name: pause,
+  parameters: [floor : Nat, askedWait : Nat],
+  result: Nat,
+  body: (if (askedWait <=? floor) then floor else askedWait)
+}
+
+definition{
+  name: backoff,
+  parameters: [previous : Nat, floor : Nat, cap : Nat],
+  result: Nat,
+  body: (if (cap <=? (previous + previous)) then cap else (if ((previous + previous) <=? floor) then floor else (previous + previous)))
+}
+\end{semanticmodule}
+\end{lexlean}

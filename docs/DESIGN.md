@@ -51,6 +51,7 @@ These were open in the map. Decisions 1 to 4 and 10 to 23 are the owner's instru
 | 39 | A call's signalling (ring, accept, decline, hang up) travels over the data channel two peers already share, and its audio is added to that same WebRTC connection (DTLS-SRTP): no rendezvous request per call. A call reaches a person only while their page is open. Each step is the kernel's (`Comms.Call::step`, operation 5); when both call at once, the lower offer yields (`yields`) | ruled 2026-11-30 |
 | 40 | A finished or missed call leaves a record in the chat: a sealed message of its own kind, sent by the caller's engine, saying how it ended, whether it had video, and how long it lasted | ruled 2026-11-30 |
 | 41 | A call record counts as unread for the person called only when the call was never picked up: missed or cancelled. An answered or declined call was already seen there | ruled 2026-11-30 |
+| 42 | A peer proves itself over a channel only by signing that channel: the other side's nonce and the SHA-256 fingerprints of both ends' certificates as the signer sees them. The checker accepts only when the signature holds and the fingerprints are its own view of the channel (`Comms.Channel::proofAccepted`, kernel operation 24), so whoever carries the setup cannot sit between two peers unseen. A proof of version 1, a nonce alone, is refused. Proposed as E1 in `docs/CIRISEDGE-ASSESSMENT.md` | ruled 2026-11-30 |
 
 ## Phases
 

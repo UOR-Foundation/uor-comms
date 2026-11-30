@@ -103,6 +103,13 @@ export function kernel(dispatch) {
      */
     forward: async (forwarderStatus, ownedByMember, consented, directPath) =>
       (await ask(0x13, [[forwarderStatus, 1], flag(ownedByMember), flag(consented), flag(directPath)])) === "forward",
+    /**
+     * Whether a peer's proof holds for this channel (`Comms.Channel::proofAccepted`, operation 24): its
+     * signature checks, and the two certificate fingerprints it signed are the channel's two ends as this
+     * device sees them. Each fingerprint is 32 bytes; the kernel compares them.
+     */
+    channelProof: async (signatureValid, signedSender, channelSender, signedReceiver, channelReceiver) =>
+      (await ask(0x18, [flag(signatureValid), signedSender, channelSender, signedReceiver, channelReceiver])) === "accepted",
     /** What to do next in a send: `sign`, `store`, `announce` or `nothing`. */
     sendStep: (phase, report) => ask(0x08, [[phase, 1], [report, 1]]),
   };

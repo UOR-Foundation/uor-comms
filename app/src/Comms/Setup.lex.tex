@@ -1,0 +1,34 @@
+\begin{lexlean}{Comms.Setup}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Boolean}
+\begin{semanticmodule}
+definition{
+  name: mayRevealAddress,
+  parameters: [sharesRoom : Nat, reachedFor : Nat, ownIdentity : Nat, holdsLink : Nat],
+  result: Bool,
+  body: ((sharesRoom =? 1) || ((reachedFor =? 1) || ((ownIdentity =? 1) || (holdsLink =? 1))))
+}
+
+definition{
+  name: mayPublish,
+  parameters: [kind : Nat, sealed : Nat],
+  result: Bool,
+  body: ((kind =? 0) || ((kind <=? 2) && (sealed =? 1)))
+}
+
+definition{
+  name: route,
+  parameters: [memberCarrier : Nat, pausedUntil : Nat, now : Nat],
+  result: Nat,
+  body: (if (memberCarrier =? 1) then 0 else (if (now <? pausedUntil) then 2 else 1))
+}
+
+definition{
+  name: mayCarrySetup,
+  parameters: [joinedWithBoth : Nat, deviceOfEither : Nat],
+  result: Bool,
+  body: ((joinedWithBoth =? 1) || (deviceOfEither =? 1))
+}
+\end{semanticmodule}
+\end{lexlean}

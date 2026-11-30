@@ -1,0 +1,13 @@
+\begin{lexlean}{Comms.Channel}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Boolean}
+\begin{semanticmodule}
+definition{
+  name: proofAccepted,
+  parameters: [signatureValid : Nat, senderEndMatches : Nat, receiverEndMatches : Nat],
+  result: Bool,
+  body: ((signatureValid =? 1) && ((senderEndMatches =? 1) && (receiverEndMatches =? 1)))
+}
+\end{semanticmodule}
+\end{lexlean}

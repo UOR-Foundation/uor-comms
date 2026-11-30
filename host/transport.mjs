@@ -19,7 +19,8 @@ import { ACTION, decode, hex } from "./event.mjs";
 
 const encoder = new TextEncoder();
 const DOMAIN = "uor-comms rendezvous v1";
-const PROOF = encoder.encode("uor-comms peer proof v1");
+// v2 signs the channel too (`Comms.Channel::proofAccepted`, decision 42): a v1 proof is refused.
+const PROOF = encoder.encode("uor-comms peer proof v2");
 const HOUR = 3_600_000;
 const SHARED = new Set([1, 2]); // invited, joined
 const PART = 3_000; // ntfy.sh takes messages up to 4,096 bytes; larger ones are split.
@@ -41,6 +42,21 @@ const concat = (...parts) => {
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 };
+
+/** The SHA-256 certificate fingerprint a session description names, as 32 bytes; null if it names none. */
+export function fingerprintOf(sdp) {
+  const line = /^a=fingerprint:sha-256 ((?:[0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2})\s*$/m.exec(sdp ?? "");
+  return line ? Uint8Array.from(line[1].split(":"), (h) => parseInt(h, 16)) : null;
+}
+
+/**
+ * What a peer signs to prove itself: the label, the other side's nonce, then the fingerprint of its own end
+ * of the channel and of the other's, as it sees them. A party who carried the setup ends each leg with its
+ * own certificate, so a proof made on one leg names ends the other leg does not have.
+ */
+export function proofBytes(nonce, senderEnd, receiverEnd) {
+  return concat(PROOF, nonce, senderEnd, receiverEnd);
+}
 
 /** A meeting topic: the first 40 hex digits of BLAKE3 over the domain, the kind, the id and the hour. */
 export function topicFor(hash, kind, id, hour) {
@@ -280,6 +296,12 @@ export function webrtcTransport({
     channel.onclose = () => drop(peer.id);
   }
 
+  /** This device's end of a peer's channel and the peer's, as fingerprints; null until both are known. */
+  function channelEnds(peer) {
+    const own = fingerprintOf(peer.pc.localDescription?.sdp), other = fingerprintOf(peer.pc.remoteDescription?.sdp);
+    return own && other ? { own, other } : null;
+  }
+
   const STRANGER_FOR = 60_000; // asked again after a minute. Not a model rule.
   /** Whether this device has come to share a room with a person, or has reached for them. */
   const nowKnown = (who) => reached.has(who)
@@ -329,9 +351,12 @@ export function webrtcTransport({
     const message = JSON.parse(data);
     if (message.t === "nonce") {
       const nonce = unb64(message.nonce);
-      const signature = await signer.sign(concat(PROOF, nonce));
+      const ends = channelEnds(peer);
+      if (!ends) return drop(peer.id);
+      const signature = await signer.sign(proofBytes(nonce, ends.own, ends.other));
       // The device key, a ticket per accepted invite and any vouch travel with the proof (host/trust.mjs).
       return send(peer, { t: "proof", identity: b64(engine.identity), device: b64(engine.device), signature: b64(signature),
+        ends: [b64(ends.own), b64(ends.other)],
         key: signer.rawKey ? b64(signer.rawKey) : null, tickets: signer.ticketsFor?.(nonce) ?? [], vouch: signer.vouch ?? null,
         session: signer.session ?? null });
     }
@@ -341,7 +366,15 @@ export function webrtcTransport({
       if (signer.learn && message.key) {
         await signer.learn({ identity, device, rawKey: unb64(message.key), tickets: message.tickets ?? [], vouch: message.vouch, nonce: peer.nonce });
       }
-      const proven = (await signer.verify(concat(PROOF, peer.nonce), unb64(message.signature), identity, device))
+      // The proof must name this channel: the sender's end is the one this device sees as the other's, and
+      // the receiver's end is this device's own. The kernel compares them (`Comms.Channel::proofAccepted`).
+      const ends = channelEnds(peer);
+      const signed = Array.isArray(message.ends) ? message.ends.map((e) => (typeof e === "string" ? unb64(e) : null)) : [];
+      const [signedSender, signedReceiver] = signed.length === 2 && signed.every((e) => e?.length === 32) ? signed : [null, null];
+      const signatureValid = Boolean(ends && signedSender)
+        && Boolean(await signer.verify(proofBytes(peer.nonce, signedSender, signedReceiver), unb64(message.signature), identity, device));
+      const proven = Boolean(ends && signedSender)
+        && (await engine.channelProofAccepted({ signatureValid, signedSender, channelSender: ends.other, signedReceiver, channelReceiver: ends.own }))
         && (await verdict(identity, device));
       if (!proven) return drop(peer.id);
       // Kept only if this device has a reason to know them: a room in common, a person it reached, one of

@@ -83,7 +83,7 @@ statement = "Equal heads move no bytes and content already held is not requested
 id = "RK-09"
 level = "build"
 suite = "room"
-statement = "The kernel answers each of its twenty-three questions with the function the theorems are about, and invalid request for anything else"
+statement = "The kernel answers each of its twenty-four questions with the function the theorems are about, and invalid request for anything else"
 
 [[id]]
 id = "RK-10"
@@ -138,6 +138,12 @@ id = "RK-18"
 level = "build"
 suite = "room"
 statement = "Room settings change by event: only a joined member with the power to change settings changes one, never to a power above their own; who may join is invited-only, open or by asking, history is shared with members who join later or is not, a room is a space or is not, and the space whose members may join is named by address; a direct room changes only its name, description and picture; a refused change keeps the value; a setting never changed keeps its default, and every default is 0 or 50"
+
+[[id]]
+id = "RK-19"
+level = "build"
+suite = "room"
+statement = "A peer is proven only by a proof that names the channel it travels on: the signature must hold and both certificate fingerprints it signs must be the channel's two ends as the checker sees them, so a party who carries the setup cannot pass one side's proof to the other"
 
 [[id]]
 id = "FR-01"

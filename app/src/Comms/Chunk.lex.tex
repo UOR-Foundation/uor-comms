@@ -1,0 +1,20 @@
+\begin{lexlean}{Comms.Chunk}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Boolean}
+\begin{semanticmodule}
+definition{
+  name: relayForwards,
+  parameters: [chunkSigned : Nat, bindingSigned : Nat, deviceMaySign : Nat, senderInCall : Nat],
+  result: Bool,
+  body: ((chunkSigned =? 1) && ((bindingSigned =? 1) && ((deviceMaySign =? 1) && (senderInCall =? 1))))
+}
+
+definition{
+  name: maySeal,
+  parameters: [sealedUnderKey : Nat, limit : Nat],
+  result: Bool,
+  body: (sealedUnderKey <? limit)
+}
+\end{semanticmodule}
+\end{lexlean}
