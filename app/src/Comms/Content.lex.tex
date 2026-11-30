@@ -62,7 +62,14 @@ definition{
 
 definition{
   name: callAllowed,
-  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  parameters: [
+    version : Nat,
+    kind : Nat,
+    relates : Nat,
+    outcome : Nat,
+    video : Nat,
+    duration : Nat
+  ],
   result: Bool,
   body: ((version =? 1) && ((kind =? 16) && ((relates =? 0) && ((outcome <=? 3) && ((video <=? 1) && ((duration <=? 86400) && ((outcome =? 0) || (duration =? 0))))))))
 }

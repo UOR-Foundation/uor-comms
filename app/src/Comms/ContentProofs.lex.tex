@@ -581,7 +581,14 @@ theorem{
 }
 theorem{
   name: onlyAnAnsweredCallHasADuration,
-  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  parameters: [
+    version : Nat,
+    kind : Nat,
+    relates : Nat,
+    outcome : Nat,
+    video : Nat,
+    duration : Nat
+  ],
   statement: (((not (outcome =? 0)) && ((0 <? duration) && (Comms.Content::callAllowed version kind relates outcome video duration))) = false),
   proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
   axioms: [Quot.sound, propext]
@@ -589,7 +596,14 @@ theorem{
 
 theorem{
   name: aCallLastsAtMostADay,
-  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  parameters: [
+    version : Nat,
+    kind : Nat,
+    relates : Nat,
+    outcome : Nat,
+    video : Nat,
+    duration : Nat
+  ],
   statement: (((86400 <? duration) && (Comms.Content::callAllowed version kind relates outcome video duration)) = false),
   proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
   axioms: [Quot.sound, propext]
@@ -605,7 +619,14 @@ theorem{
 
 theorem{
   name: aCallEndsInOneOfFourWays,
-  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  parameters: [
+    version : Nat,
+    kind : Nat,
+    relates : Nat,
+    outcome : Nat,
+    video : Nat,
+    duration : Nat
+  ],
   statement: ((((3 <? outcome) || (1 <? video)) && (Comms.Content::callAllowed version kind relates outcome video duration)) = false),
   proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
   axioms: [Quot.sound, propext]
@@ -613,7 +634,14 @@ theorem{
 
 theorem{
   name: onlyKindSixteenIsACallRecord,
-  parameters: [version : Nat, kind : Nat, relates : Nat, outcome : Nat, video : Nat, duration : Nat],
+  parameters: [
+    version : Nat,
+    kind : Nat,
+    relates : Nat,
+    outcome : Nat,
+    video : Nat,
+    duration : Nat
+  ],
   statement: (((not (kind =? 16)) && (Comms.Content::callAllowed version kind relates outcome video duration)) = false),
   proof: linear_arithmetic{definitions: [Comms.Content::callAllowed]},
   axioms: [Quot.sound, propext]
