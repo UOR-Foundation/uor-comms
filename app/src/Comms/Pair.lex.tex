@@ -1,0 +1,13 @@
+\begin{lexlean}{Comms.Pair}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Boolean}
+\begin{semanticmodule}
+definition{
+  name: kept,
+  parameters: [room : Nat, otherRoom : Nat],
+  result: Bool,
+  body: (room <=? otherRoom)
+}
+\end{semanticmodule}
+\end{lexlean}

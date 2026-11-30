@@ -1,0 +1,119 @@
+\begin{lexlean}{Comms.PathProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Comms.Path}
+\title{Boolean}
+\begin{semanticmodule}
+theorem{
+  name: closingEndsThePath,
+  parameters: [state : Nat],
+  statement: ((Comms.Path::step state 5) = 0),
+  proof: linear_arithmetic{definitions: [Comms.Path::step]},
+  axioms: [propext]
+}
+
+theorem{
+  name: failedUpgradeKeepsTheRelay,
+  parameters: [],
+  statement: ((Comms.Path::step 2 3) = 1),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: silentUpgradeKeepsTheRelay,
+  parameters: [],
+  statement: ((Comms.Path::step 2 4) = 1),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: relayedNeverJumpsToDirect,
+  parameters: [signal : Nat],
+  statement: (((Comms.Path::step 1 signal) =? 3) = false),
+  proof: linear_arithmetic{definitions: [Comms.Path::step]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: directOnlyByCommitOrAtOnce,
+  parameters: [state : Nat, signal : Nat],
+  statement: ((((Comms.Path::step state signal) =? 3) && ((state <? 3) && ((not (signal =? 2)) && (not (signal =? 6))))) = false),
+  proof: linear_arithmetic{definitions: [Comms.Path::step]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: silentDirectPathDrops,
+  parameters: [],
+  statement: ((Comms.Path::step 3 4) = 0),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: pathStaysInRange,
+  parameters: [state : Nat, signal : Nat],
+  statement: (((Comms.Path::step state signal) <=? 3) = true),
+  proof: linear_arithmetic{definitions: [Comms.Path::step]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: noMoveWithoutPeer,
+  parameters: [],
+  statement: ((Comms.Path::commits 1 0) = false),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: noMoveWithoutOwnConfirm,
+  parameters: [],
+  statement: ((Comms.Path::commits 0 1) = false),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: strangerNeverCarries,
+  parameters: [],
+  statement: ((Comms.Path::eligible (Comms.Path::carrierRank 0 0 0)) = false),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: ownDeviceCarriesFirst,
+  parameters: [memberNode : Nat, joinedMember : Nat],
+  statement: ((Comms.Path::carrierRank 1 memberNode joinedMember) = 0),
+  proof: linear_arithmetic{definitions: [Comms.Path::carrierRank]},
+  axioms: [propext]
+}
+
+theorem{
+  name: lowerRankAlwaysPreferred,
+  parameters: [rankA : Nat, drawA : Nat, rankB : Nat, drawB : Nat],
+  statement: (((Comms.Path::prefers rankA drawA rankB drawB) && (rankB <? rankA)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Path::prefers]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: preferenceIsStrict,
+  parameters: [rankA : Nat, drawA : Nat, rankB : Nat, drawB : Nat],
+  statement: (((Comms.Path::prefers rankA drawA rankB drawB) && (Comms.Path::prefers rankB drawB rankA drawA)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Path::prefers]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: preferenceIsTotal,
+  parameters: [rankA : Nat, drawA : Nat, rankB : Nat, drawB : Nat],
+  statement: (((Comms.Path::prefers rankA drawA rankB drawB) || ((Comms.Path::prefers rankB drawB rankA drawA) || ((rankA =? rankB) && (drawA =? drawB)))) = true),
+  proof: linear_arithmetic{definitions: [Comms.Path::prefers]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

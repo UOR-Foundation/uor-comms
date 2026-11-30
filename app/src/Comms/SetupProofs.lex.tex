@@ -1,0 +1,131 @@
+\begin{lexlean}{Comms.SetupProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Comms.Setup}
+\title{Boolean}
+\begin{semanticmodule}
+theorem{
+  name: strangerLearnsNoAddress,
+  parameters: [],
+  statement: ((Comms.Setup::mayRevealAddress 0 0 0 0) = false),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: roomPeerMayLearnAddress,
+  parameters: [sharesRoom : Nat, reachedFor : Nat, ownIdentity : Nat, holdsLink : Nat],
+  statement: (((sharesRoom <? 1) || ((1 <? sharesRoom) || (Comms.Setup::mayRevealAddress sharesRoom reachedFor ownIdentity holdsLink))) = true),
+  proof: linear_arithmetic{definitions: [Comms.Setup::mayRevealAddress]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: offerNeverInClear,
+  parameters: [],
+  statement: ((Comms.Setup::mayPublish 1 0) = false),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: answerNeverInClear,
+  parameters: [],
+  statement: ((Comms.Setup::mayPublish 2 0) = false),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: helloNeedsNoSeal,
+  parameters: [kind : Nat, sealed : Nat],
+  statement: (((0 <? kind) || (Comms.Setup::mayPublish kind sealed)) = true),
+  proof: linear_arithmetic{definitions: [Comms.Setup::mayPublish]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: unknownSetupNeverPublished,
+  parameters: [kind : Nat, sealed : Nat],
+  statement: (((Comms.Setup::mayPublish kind sealed) && (3 <=? kind)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Setup::mayPublish]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: memberCarriesSetupFirst,
+  parameters: [pausedUntil : Nat, now : Nat],
+  statement: ((Comms.Setup::route 1 pausedUntil now) = 0),
+  proof: linear_arithmetic{definitions: [Comms.Setup::route]},
+  axioms: [propext]
+}
+
+theorem{
+  name: rendezvousOnlyWithoutMember,
+  parameters: [memberCarrier : Nat, pausedUntil : Nat, now : Nat],
+  statement: ((((Comms.Setup::route memberCarrier pausedUntil now) =? 1) && (memberCarrier =? 1)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Setup::route]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: pausedRendezvousNotUsed,
+  parameters: [memberCarrier : Nat, pausedUntil : Nat, now : Nat],
+  statement: ((((Comms.Setup::route memberCarrier pausedUntil now) =? 1) && (now <? pausedUntil)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Setup::route]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: strangerCarriesNoSetup,
+  parameters: [],
+  statement: ((Comms.Setup::mayCarrySetup 0 0) = false),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: forgedProofRefused,
+  parameters: [signedLocal : Nat, channelLocal : Nat, signedRemote : Nat, channelRemote : Nat],
+  statement: ((Comms.Setup::proofAccepted 0 signedLocal channelLocal signedRemote channelRemote) = false),
+  proof: linear_arithmetic{definitions: [Comms.Setup::proofAccepted]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: proofForAnotherChannelRefused,
+  parameters: [
+    signatureValid : Nat,
+    signedLocal : Nat,
+    channelLocal : Nat,
+    signedRemote : Nat,
+    channelRemote : Nat
+  ],
+  statement: (((Comms.Setup::proofAccepted signatureValid signedLocal channelLocal signedRemote channelRemote) && (not (signedLocal =? channelLocal))) = false),
+  proof: linear_arithmetic{definitions: [Comms.Setup::proofAccepted]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: proofForAnotherPeerRefused,
+  parameters: [
+    signatureValid : Nat,
+    signedLocal : Nat,
+    channelLocal : Nat,
+    signedRemote : Nat,
+    channelRemote : Nat
+  ],
+  statement: (((Comms.Setup::proofAccepted signatureValid signedLocal channelLocal signedRemote channelRemote) && (not (signedRemote =? channelRemote))) = false),
+  proof: linear_arithmetic{definitions: [Comms.Setup::proofAccepted]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: boundProofAccepted,
+  parameters: [channelLocal : Nat, channelRemote : Nat],
+  statement: ((Comms.Setup::proofAccepted 1 channelLocal channelLocal channelRemote channelRemote) = true),
+  proof: linear_arithmetic{definitions: [Comms.Setup::proofAccepted]},
+  axioms: [propext]
+}
+\end{semanticmodule}
+\end{lexlean}

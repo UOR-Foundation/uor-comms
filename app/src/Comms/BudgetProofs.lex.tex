@@ -1,0 +1,71 @@
+\begin{lexlean}{Comms.BudgetProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Comms.Budget}
+\title{Boolean}
+\begin{semanticmodule}
+theorem{
+  name: sourceNeverPastItsShare,
+  parameters: [fromSource : Nat, total : Nat, perSource : Nat, capacity : Nat],
+  statement: (((Comms.Budget::mayQueue fromSource total perSource capacity) && (perSource <=? fromSource)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Budget::mayQueue]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: queueNeverPastCapacity,
+  parameters: [fromSource : Nat, total : Nat, perSource : Nat, capacity : Nat],
+  statement: (((Comms.Budget::mayQueue fromSource total perSource capacity) && (capacity <=? total)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Budget::mayQueue]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: relayNeverPastCapacity,
+  parameters: [forwarding : Nat, capacity : Nat],
+  statement: (((Comms.Budget::relayAdmits forwarding capacity) && (capacity <=? forwarding)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Budget::relayAdmits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: pauseAtLeastFloor,
+  parameters: [floor : Nat, askedWait : Nat],
+  statement: ((floor <=? (Comms.Budget::pause floor askedWait)) = true),
+  proof: linear_arithmetic{definitions: [Comms.Budget::pause]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: pauseAtLeastAsked,
+  parameters: [floor : Nat, askedWait : Nat],
+  statement: ((askedWait <=? (Comms.Budget::pause floor askedWait)) = true),
+  proof: linear_arithmetic{definitions: [Comms.Budget::pause]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: backoffNeverPastCap,
+  parameters: [previous : Nat, floor : Nat, cap : Nat],
+  statement: (((cap <? (Comms.Budget::backoff previous floor cap)) && (floor <=? cap)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Budget::backoff]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: backoffAtLeastFloor,
+  parameters: [previous : Nat, floor : Nat, cap : Nat],
+  statement: ((((Comms.Budget::backoff previous floor cap) <? floor) && (floor <=? cap)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Budget::backoff]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: backoffGrowsBelowCap,
+  parameters: [previous : Nat, floor : Nat, cap : Nat],
+  statement: ((((Comms.Budget::backoff previous floor cap) <=? previous) && ((0 <? previous) && ((previous + previous) <? cap))) = false),
+  proof: linear_arithmetic{definitions: [Comms.Budget::backoff]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

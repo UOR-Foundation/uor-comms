@@ -1,0 +1,55 @@
+\begin{lexlean}{Comms.ChunkProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Comms.Chunk}
+\title{Boolean}
+\begin{semanticmodule}
+theorem{
+  name: unsignedChunkNotForwarded,
+  parameters: [bindingSigned : Nat, deviceMaySign : Nat, senderInCall : Nat],
+  statement: ((Comms.Chunk::relayForwards 0 bindingSigned deviceMaySign senderInCall) = false),
+  proof: linear_arithmetic{definitions: [Comms.Chunk::relayForwards]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: unboundStreamKeyNotForwarded,
+  parameters: [chunkSigned : Nat, deviceMaySign : Nat, senderInCall : Nat],
+  statement: ((Comms.Chunk::relayForwards chunkSigned 0 deviceMaySign senderInCall) = false),
+  proof: linear_arithmetic{definitions: [Comms.Chunk::relayForwards]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: removedDeviceStreamNotForwarded,
+  parameters: [chunkSigned : Nat, bindingSigned : Nat, senderInCall : Nat],
+  statement: ((Comms.Chunk::relayForwards chunkSigned bindingSigned 0 senderInCall) = false),
+  proof: linear_arithmetic{definitions: [Comms.Chunk::relayForwards]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: outsiderStreamNotForwarded,
+  parameters: [chunkSigned : Nat, bindingSigned : Nat, deviceMaySign : Nat],
+  statement: ((Comms.Chunk::relayForwards chunkSigned bindingSigned deviceMaySign 0) = false),
+  proof: linear_arithmetic{definitions: [Comms.Chunk::relayForwards]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: soundChunkForwarded,
+  parameters: [],
+  statement: ((Comms.Chunk::relayForwards 1 1 1 1) = true),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: streamKeyRetiresAtLimit,
+  parameters: [sealedUnderKey : Nat, limit : Nat],
+  statement: (((Comms.Chunk::maySeal sealedUnderKey limit) && (limit <=? sealedUnderKey)) = false),
+  proof: linear_arithmetic{definitions: [Comms.Chunk::maySeal]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

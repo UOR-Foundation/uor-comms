@@ -1,0 +1,122 @@
+\begin{lexlean}{Comms.MailProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Comms.Epoch}
+\importmodule{Comms.Reach}
+\importmodule{Comms.Mail}
+\title{Boolean}
+\begin{semanticmodule}
+theorem{
+  name: mailForARemovedMemberNotKept,
+  parameters: [
+    holderStatus : Nat,
+    ownedByMember : Nat,
+    alwaysOn : Nat,
+    isPhone : Nat,
+    joinedAt : Nat,
+    leftAt : Nat,
+    mailEpoch : Nat,
+    historyShared : Nat,
+    age : Nat,
+    keepFor : Nat,
+    held : Nat,
+    cap : Nat
+  ],
+  statement: (((Comms.Mail::mayKeep holderStatus ownedByMember alwaysOn isPhone joinedAt leftAt mailEpoch historyShared age keepFor held cap) && (leftAt <=? mailEpoch)) = false),
+  proof: linear_arithmetic{
+    definitions: [Comms.Epoch::holdsKey, Comms.Mail::mayKeep, Comms.Reach::mayHoldMail]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: expiredMailDropped,
+  parameters: [
+    holderStatus : Nat,
+    ownedByMember : Nat,
+    alwaysOn : Nat,
+    isPhone : Nat,
+    joinedAt : Nat,
+    leftAt : Nat,
+    mailEpoch : Nat,
+    historyShared : Nat,
+    age : Nat,
+    keepFor : Nat,
+    held : Nat,
+    cap : Nat
+  ],
+  statement: (((Comms.Mail::mayKeep holderStatus ownedByMember alwaysOn isPhone joinedAt leftAt mailEpoch historyShared age keepFor held cap) && (keepFor <=? age)) = false),
+  proof: linear_arithmetic{
+    definitions: [Comms.Epoch::holdsKey, Comms.Mail::mayKeep, Comms.Reach::mayHoldMail]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: mailboxNeverPastCap,
+  parameters: [
+    holderStatus : Nat,
+    ownedByMember : Nat,
+    alwaysOn : Nat,
+    isPhone : Nat,
+    joinedAt : Nat,
+    leftAt : Nat,
+    mailEpoch : Nat,
+    historyShared : Nat,
+    age : Nat,
+    keepFor : Nat,
+    held : Nat,
+    cap : Nat
+  ],
+  statement: (((Comms.Mail::mayKeep holderStatus ownedByMember alwaysOn isPhone joinedAt leftAt mailEpoch historyShared age keepFor held cap) && (cap <=? held)) = false),
+  proof: linear_arithmetic{
+    definitions: [Comms.Epoch::holdsKey, Comms.Mail::mayKeep, Comms.Reach::mayHoldMail]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: aPhoneNeverKeepsMail,
+  parameters: [
+    holderStatus : Nat,
+    ownedByMember : Nat,
+    alwaysOn : Nat,
+    joinedAt : Nat,
+    leftAt : Nat,
+    mailEpoch : Nat,
+    historyShared : Nat,
+    age : Nat,
+    keepFor : Nat,
+    held : Nat,
+    cap : Nat
+  ],
+  statement: ((Comms.Mail::mayKeep holderStatus ownedByMember alwaysOn 1 joinedAt leftAt mailEpoch historyShared age keepFor held cap) = false),
+  proof: linear_arithmetic{
+    definitions: [Comms.Epoch::holdsKey, Comms.Mail::mayKeep, Comms.Reach::mayHoldMail]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: mailBeforeJoiningNotKept,
+  parameters: [
+    holderStatus : Nat,
+    ownedByMember : Nat,
+    alwaysOn : Nat,
+    isPhone : Nat,
+    joinedAt : Nat,
+    leftAt : Nat,
+    mailEpoch : Nat,
+    age : Nat,
+    keepFor : Nat,
+    held : Nat,
+    cap : Nat
+  ],
+  statement: (((Comms.Mail::mayKeep holderStatus ownedByMember alwaysOn isPhone joinedAt leftAt mailEpoch 0 age keepFor held cap) && (mailEpoch <? joinedAt)) = false),
+  proof: linear_arithmetic{
+    definitions: [Comms.Epoch::holdsKey, Comms.Mail::mayKeep, Comms.Reach::mayHoldMail]
+  },
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}
