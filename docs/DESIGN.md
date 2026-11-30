@@ -50,6 +50,7 @@ These were open in the map. Decisions 1 to 4 and 10 to 23 are the owner's instru
 | 38 | Phase 2 begins with one-to-one voice calls; video follows on the same path once voice works live. Group calls are later (slice 6) | ruled 2026-11-30 |
 | 39 | A call's signalling (ring, accept, decline, hang up) travels over the data channel two peers already share, and its audio is added to that same WebRTC connection (DTLS-SRTP): no rendezvous request per call. A call reaches a person only while their page is open. Each step is the kernel's (`Comms.Call::step`, operation 5); when both call at once, the lower offer yields (`yields`) | ruled 2026-11-30 |
 | 40 | A finished or missed call leaves a record in the chat: a sealed message of its own kind, sent by the caller's engine, saying how it ended, whether it had video, and how long it lasted | ruled 2026-11-30 |
+| 41 | A call record counts as unread for the person called only when the call was never picked up: missed or cancelled. An answered or declined call was already seen there | ruled 2026-11-30 |
 
 ## Phases
 
