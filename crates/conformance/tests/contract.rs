@@ -99,4 +99,6 @@ mod pins {
     fn room_rk_17() { scenario("RK-17") }
     #[test]
     fn room_rk_18() { scenario("RK-18") }
+    #[test]
+    fn room_rk_19() { scenario("RK-19") }
 }

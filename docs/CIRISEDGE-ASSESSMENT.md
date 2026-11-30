@@ -40,7 +40,7 @@ memory, off by default, and has no wire protocol for fetching what waits (`src/t
 What it does have is a set of disciplines worth taking, and reading it against our host turned up two gaps
 of our own (section C). Ranked, section F recommends:
 
-1. **Adopt: bind the peer proof to the channel** (E1, `Comms.Setup::proofAccepted`). Today whoever carries
+1. **Adopt: bind the peer proof to the channel** (E1, now `Comms.Channel::proofAccepted`, adopted as decision 38). Today whoever carries
    the setup can sit between two peers unseen.
 2. **Adopt: seal setup and show an address only to someone with a reason** (E2, `Comms.Setup::mayPublish`,
    `mayRevealAddress`). Today offers and answers, with every IP address in them, cross ntfy.sh in the clear,
@@ -62,8 +62,9 @@ MLS for chat, onion routing and shaped links, replay windows, five-word verifica
 each reason. A post-quantum inner seal on our data channels (E10) is worth doing after E1 and is not
 specified in the model.
 
-49 theorems are proposed. All 49 were checked and verified by the hosted LexLean prover on 2026-11-30
-(section G). None is in the kernel build yet.
+E1 was adopted on 2026-11-30 as decision 38: `Comms.Channel`, RK-19, kernel operation 24, and the host's
+proof bound to its channel. 45 more theorems are proposed. All were checked and verified by the hosted
+LexLean prover on 2026-11-30 (section G); only `Comms.ChannelProofs` is in the kernel build.
 
 ## B. What CIRISEdge is, read from its code
 
@@ -232,17 +233,19 @@ glare would be the honest complement, as a separate piece of work.
 
 Each names its module, its rules and its theorems. Section G gives the proof status of every theorem.
 
-### E1. Bind the peer proof to the channel (`Comms.Setup::proofAccepted`)
+### E1. Bind the peer proof to the channel (`Comms.Channel::proofAccepted`): adopted, decision 38
 
 Each side signs, with its Prism device, the label, the other's nonce, and the two DTLS fingerprints as it
 sees them (its own and the peer's, from the local and remote descriptions). The checker accepts only when the
 signature holds and the fingerprints signed are the channel's two ends as the checker sees them. A party in
 the middle has its own fingerprint on each leg, so a proof made on one leg fails on the other.
 
-Rule: `proofAccepted signatureValid signedLocal channelLocal signedRemote channelRemote`. The host reduces
-each fingerprint to a number it compares, as the kernel compares addresses (`Comms.Call::yields`).
-Theorems: `forgedProofRefused`, `proofForAnotherChannelRefused`, `proofForAnotherPeerRefused`,
-`boundProofAccepted`.
+Rule: `Comms.Channel::proofAccepted signatureValid senderEndMatches receiverEndMatches`, the form
+`Comms.Admission::admitted` takes for an address: the kernel compares the 32-byte fingerprints itself
+(operation 24, `sameAddress`) and passes the two matches to the rule. Theorems: `forgedProofRefused`,
+`proofForAnotherChannelRefused`, `proofForAnotherReceiverRefused`, `boundProofAccepted`,
+`acceptedOnlyWhenAllHold`. Built: `host/transport.mjs` signs `proofBytes(nonce, own end, other end)` with
+version 2 of the label and asks `engine.channelProofAccepted`; RK-19 pins the rule.
 
 Improves: closes C1. Replaces: the nonce-only proof. Conflicts: none. Cost: a few lines in
 `host/transport.mjs`; old and new peers cannot prove to each other, so it ships as a protocol version.
@@ -347,7 +350,7 @@ As in D, "Encryption". Proposed after E1, as host code; there is no decision for
 
 | Rank | Idea | Verdict | Why |
 |---|---|---|---|
-| 1 | E1 channel-bound proof | Adopt now | A real gap (C1) with a small fix and no conflict |
+| 1 | E1 channel-bound proof | Adopted, decision 38 | A real gap (C1) with a small fix and no conflict |
 | 2 | E2 sealed setup, addresses by reason | Adopt now | A real gap (C2); one open question, what an invite link carries |
 | 3 | E5 budgets | Adopt now | Fills a gap `docs/DESIGN.md` names; moves a host constant into the model |
 | 4 | E3 members carry setup | Adapt | Attacks the ntfy.sh rate limit at its source; narrows decision 12 |
@@ -369,26 +372,27 @@ As in D, "Encryption". Proposed after E1, as host code; there is no decision for
 
 ## G. Proved, stated, and what is not done
 
-**Verified.** All 49 theorems were checked (`lexlean check`), found canonical (`lexlean fmt --check`) and
+**Verified.** All 50 theorems (5 adopted, 45 proposed) were checked (`lexlean check`), found canonical (`lexlean fmt --check`) and
 verified (`lexlean verify`: the Lean kernel, with each theorem's axioms matched exactly) on the hosted
 LexLean prover on 2026-11-30, profile `prism-app`, one draft per module, with this repository's own
-`Comms.Epoch` and `Comms.Reach` where a module imports them: `Comms.SetupProofs` 14, `Comms.PathProofs` 14,
+`Comms.Epoch` and `Comms.Reach` where a module imports them: `Comms.ChannelProofs` 5 (adopted), and
+`Comms.SetupProofs` 10, `Comms.PathProofs` 14,
 `Comms.BudgetProofs` 8, `Comms.MailProofs` 5, `Comms.ChunkProofs` 6, `Comms.PairProofs` 2. The files
 verified are byte for byte the files in this change. Two theorems are stated as implications over a
 variable, because the prover's arithmetic finds nothing to work on when the rule is applied to a literal:
 `roomPeerMayLearnAddress` (a peer that shares a room may learn the address) and `helloNeedsNoSeal` (a hello
 may go unsealed). Those runs are diagnostics, as `docs/STATUS.md` says of every hosted run; the gate's run
-is the one that counts, and the gate does not run these yet.
+is the one that counts: it proves `Comms.ChannelProofs` and not yet the proposals.
 
-**Not in the gate.** The twelve modules sit in `app/src/Comms` and are canonical as `lexlean fmt` writes
+**Not in the gate.** The twelve proposal modules sit in `app/src/Comms` and are canonical as `lexlean fmt` writes
 them, but they are not entrypoints in `app/lexlean.toml`, have no `RK` id in `model/ids.toml`, and no
 kernel operation asks them. So `prismpm verify` in CI does not prove them, and nothing in `host/` follows
 them. On adoption, each adopted module becomes an entrypoint, gets an id and a scenario (`AGENTS.md`, R3),
 and, where the kernel answers it, an operation; with the acceptance vectors capped at 113, the new
 operations would be tested by `host/test.mjs` against the built kernel, as the attachment rules are.
 
-**Only stated, not proved.** That both sides of a link end in the same state (E4); that the host signs the
-right fingerprints (E1); that the host seals what E2 says; that a swarm of ids cannot exhaust a budget (E5);
+**Only stated, not proved.** That both sides of a link end in the same state (E4); that the host signs and checks the
+right fingerprints (E1, tested only in that honest peers still connect); that the host seals what E2 says; that a swarm of ids cannot exhaust a budget (E5);
 that every peer picks the same direct room (E8), beyond the rule being a function of two addresses.
 
 **Assumed.** That two DTLS endpoints with different certificates have different fingerprints (E1), and that
@@ -396,8 +400,9 @@ X-Wing and AES-256-GCM are secure, as `docs/STATUS.md` already assumes.
 
 ## H. Decisions for the owner
 
-1. **E1 and E2.** Treat C1 and C2 as defects and adopt E1 and E2? E2 needs a ruling on what an invite link
-   carries, so a link joiner can prove it.
+1. **E2.** E1 is adopted (decision 38). Treat C2 as a defect and adopt E2? It needs a ruling on what an
+   invite link carries, so a link joiner can prove it: today the link carries only the public Prism id, and
+   `host/transport.mjs` accepts anyone who comes to a person's own identity topic for that reason.
 2. **E3.** Narrow decision 12 so ntfy.sh carries setup only when no member can?
 3. **E5.** Adopt budgets in the model, with the host passing the numbers?
 4. **E9.** Narrow decision 12's "no TURN relay" to "no third-party TURN", for the member node?

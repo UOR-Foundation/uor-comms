@@ -85,7 +85,7 @@ Feature: room
     And heldContentIsNotFetchedAgain in Comms/SyncProofs.lex.tex states ((Comms.Sync::wanted (cons kappa offered) (cons kappa rest)) = (Comms.Sync::wanted offered (cons kappa rest)))
 
   @RK-09 @build
-  Scenario: The kernel answers each of its twenty-three questions with the function the theorems are about, and invalid request for anything else
+  Scenario: The kernel answers each of its twenty-four questions with the function the theorems are about, and invalid request for anything else
     Given the kernel in app/src/RoomKernel.lex.tex
     When prismpm verify replays the acceptance vectors in the compiled guest
     Then admitAnswer in RoomKernel.lex.tex contains (if ((Comms.Admission::verdict (flag (sameAddress value 1 33))
@@ -133,6 +133,8 @@ Feature: room
     And routeHigh in RoomKernel.lex.tex contains (if ((operation =? 22) && (19 <=? length)) then (settingAnswer value length)
     And defaultAnswer in RoomKernel.lex.tex contains (if ((Comms.Settings::defaultOf (natAt value 1 8 0)) =? 50) then (prim utf8_encode "50" : Bytes) else (prim utf8_encode "0" : Bytes))
     And routeHigh in RoomKernel.lex.tex contains (if ((operation =? 23) && (length =? 9)) then (defaultAnswer value)
+    And channelAnswer in RoomKernel.lex.tex contains (Comms.Channel::proofAccepted (natAt value 1 1 0) (flag (sameAddress value 2 34)) (flag (sameAddress value 66 98)))
+    And routeHigh in RoomKernel.lex.tex contains (if ((operation =? 24) && (length =? 130)) then (channelAnswer value)
     And routeLow in RoomKernel.lex.tex contains else (prim utf8_encode "invalid request" : Bytes)
     And routeHigh in RoomKernel.lex.tex contains else (prim utf8_encode "invalid request" : Bytes)
     And route in RoomKernel.lex.tex contains (if (operation <=? 10) then (routeLow operation length value) else (routeHigh operation length value))
@@ -405,3 +407,14 @@ definition{
     And aChangeNamesOneKeyWord in Comms/SettingsProofs.lex.tex states (((not (keyRest =? 0)) && (Comms.Settings::changeComposes action version key keyRest value contentZero senderStatus senderPower settingsPower isDirect parents authorities)) = false)
     And aChangeIsComposedOnlyWhenPermitted in Comms/SettingsProofs.lex.tex states (((not (Comms.Settings::mayChange key value contentZero senderStatus senderPower settingsPower isDirect)) && (Comms.Settings::changeComposes action version key keyRest value contentZero senderStatus senderPower settingsPower isDirect parents authorities)) = false)
     And aChangeNeedsCanonicalForm in Comms/SettingsProofs.lex.tex states ((Comms.Settings::changeComposes action 2 key keyRest value contentZero senderStatus senderPower settingsPower isDirect parents authorities) = false)
+
+  @RK-19 @build
+  Scenario: A peer is proven only by a proof that names the channel it travels on: the signature must hold and both certificate fingerprints it signs must be the channel's two ends as the checker sees them, so a party who carries the setup cannot pass one side's proof to the other
+    Given the channel rule in app/src/Comms/Channel.lex.tex
+    When the Lean kernel checks the theorems of ChannelProofs during prismpm verify
+    Then proofAccepted in Comms/Channel.lex.tex contains body: ((signatureValid =? 1) && ((senderEndMatches =? 1) && (receiverEndMatches =? 1)))
+    And forgedProofRefused in Comms/ChannelProofs.lex.tex states ((Comms.Channel::proofAccepted 0 senderEndMatches receiverEndMatches) = false)
+    And proofForAnotherChannelRefused in Comms/ChannelProofs.lex.tex states ((Comms.Channel::proofAccepted signatureValid 0 receiverEndMatches) = false)
+    And proofForAnotherReceiverRefused in Comms/ChannelProofs.lex.tex states ((Comms.Channel::proofAccepted signatureValid senderEndMatches 0) = false)
+    And boundProofAccepted in Comms/ChannelProofs.lex.tex states ((Comms.Channel::proofAccepted 1 1 1) = true)
+    And acceptedOnlyWhenAllHold in Comms/ChannelProofs.lex.tex states (((Comms.Channel::proofAccepted signatureValid senderEndMatches receiverEndMatches) && ((not (signatureValid =? 1)) || ((not (senderEndMatches =? 1)) || (not (receiverEndMatches =? 1))))) = false)

@@ -30,18 +30,5 @@ definition{
   result: Bool,
   body: ((joinedWithBoth =? 1) || (deviceOfEither =? 1))
 }
-
-definition{
-  name: proofAccepted,
-  parameters: [
-    signatureValid : Nat,
-    signedLocal : Nat,
-    channelLocal : Nat,
-    signedRemote : Nat,
-    channelRemote : Nat
-  ],
-  result: Bool,
-  body: ((signatureValid =? 1) && ((signedLocal =? channelLocal) && (signedRemote =? channelRemote)))
-}
 \end{semanticmodule}
 \end{lexlean}

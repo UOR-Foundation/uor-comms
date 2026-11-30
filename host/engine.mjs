@@ -670,6 +670,16 @@ export function open({ identity, device, kernel, hash, store, signer, verdict, t
       return kernel.forward(standing(room.state, identity).status, false, consented, directPath);
     },
     /**
+     * Whether a peer's proof holds for the channel it came on: the kernel's answer
+     * (`Comms.Channel::proofAccepted`) on the signature and the fingerprints the peer signed against
+     * this device's own view of the channel. A proof made for another channel is refused.
+     */
+    channelProofAccepted({ signatureValid, signedSender, channelSender, signedReceiver, channelReceiver }) {
+      const bytes = [signedSender, channelSender, signedReceiver, channelReceiver];
+      if (!bytes.every((b) => b instanceof Uint8Array && b.length === 32)) return Promise.resolve(false);
+      return kernel.channelProof(signatureValid, ...bytes);
+    },
+    /**
      * Marks the room read up to an event (`address`): signed, kept on this device, and sent to the room's
      * members unless receipts are off. A marker only moves forward in the fold order.
      */

@@ -1,0 +1,47 @@
+\begin{lexlean}{Comms.ChannelProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Comms.Channel}
+\title{Boolean}
+\begin{semanticmodule}
+theorem{
+  name: forgedProofRefused,
+  parameters: [senderEndMatches : Nat, receiverEndMatches : Nat],
+  statement: ((Comms.Channel::proofAccepted 0 senderEndMatches receiverEndMatches) = false),
+  proof: linear_arithmetic{definitions: [Comms.Channel::proofAccepted]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: proofForAnotherChannelRefused,
+  parameters: [signatureValid : Nat, receiverEndMatches : Nat],
+  statement: ((Comms.Channel::proofAccepted signatureValid 0 receiverEndMatches) = false),
+  proof: linear_arithmetic{definitions: [Comms.Channel::proofAccepted]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: proofForAnotherReceiverRefused,
+  parameters: [signatureValid : Nat, senderEndMatches : Nat],
+  statement: ((Comms.Channel::proofAccepted signatureValid senderEndMatches 0) = false),
+  proof: linear_arithmetic{definitions: [Comms.Channel::proofAccepted]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: boundProofAccepted,
+  parameters: [],
+  statement: ((Comms.Channel::proofAccepted 1 1 1) = true),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: acceptedOnlyWhenAllHold,
+  parameters: [signatureValid : Nat, senderEndMatches : Nat, receiverEndMatches : Nat],
+  statement: (((Comms.Channel::proofAccepted signatureValid senderEndMatches receiverEndMatches) && ((not (signatureValid =? 1)) || ((not (senderEndMatches =? 1)) || (not (receiverEndMatches =? 1))))) = false),
+  proof: linear_arithmetic{definitions: [Comms.Channel::proofAccepted]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

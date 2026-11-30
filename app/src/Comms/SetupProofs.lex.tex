@@ -83,49 +83,5 @@ theorem{
   proof: reflexivity{},
   axioms: []
 }
-
-theorem{
-  name: forgedProofRefused,
-  parameters: [signedLocal : Nat, channelLocal : Nat, signedRemote : Nat, channelRemote : Nat],
-  statement: ((Comms.Setup::proofAccepted 0 signedLocal channelLocal signedRemote channelRemote) = false),
-  proof: linear_arithmetic{definitions: [Comms.Setup::proofAccepted]},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: proofForAnotherChannelRefused,
-  parameters: [
-    signatureValid : Nat,
-    signedLocal : Nat,
-    channelLocal : Nat,
-    signedRemote : Nat,
-    channelRemote : Nat
-  ],
-  statement: (((Comms.Setup::proofAccepted signatureValid signedLocal channelLocal signedRemote channelRemote) && (not (signedLocal =? channelLocal))) = false),
-  proof: linear_arithmetic{definitions: [Comms.Setup::proofAccepted]},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: proofForAnotherPeerRefused,
-  parameters: [
-    signatureValid : Nat,
-    signedLocal : Nat,
-    channelLocal : Nat,
-    signedRemote : Nat,
-    channelRemote : Nat
-  ],
-  statement: (((Comms.Setup::proofAccepted signatureValid signedLocal channelLocal signedRemote channelRemote) && (not (signedRemote =? channelRemote))) = false),
-  proof: linear_arithmetic{definitions: [Comms.Setup::proofAccepted]},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: boundProofAccepted,
-  parameters: [channelLocal : Nat, channelRemote : Nat],
-  statement: ((Comms.Setup::proofAccepted 1 channelLocal channelLocal channelRemote channelRemote) = true),
-  proof: linear_arithmetic{definitions: [Comms.Setup::proofAccepted]},
-  axioms: [propext]
-}
 \end{semanticmodule}
 \end{lexlean}
