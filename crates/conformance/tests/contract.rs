@@ -11,9 +11,12 @@
 //!   text, which is how the kernel's answers are tied to the functions the
 //!   theorems are about.
 //!
-//! A weakened statement, an added axiom or another answer would verify and not be the ID's claim.
+//! A weakened statement, an added axiom or an answer decided some other way
+//! would still verify, and would no longer be the claim the ID makes.
 //!
-//! It keeps the sample app's name, as `audit-prism` admits no new non-Prism file.
+//! The file keeps the name it had for the template's sample app: `audit-prism`
+//! admits no new non-Prism file, and the pins live in the scenarios so that
+//! this file only shrinks.
 
 fn read(path: &str) -> String {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -31,8 +34,7 @@ fn declaration<'a>(text: &'a str, name: &str) -> &'a str {
 fn scenario(id: &str) {
     let feature = read("features/suites/room.feature");
     let steps = feature.split("\n  @").find(|s| s.starts_with(id));
-    let steps = steps.expect(id);
-    assert!(steps.contains(".lex.tex "), "{id} pins nothing");
+    let steps = steps.filter(|s| s.contains(".lex.tex ")).expect(id); // a scenario that pins nothing fails
     for (step, exact) in steps.lines().map(|s| (s, s.contains(" states "))) {
         let mark = [" contains ", " states "][usize::from(exact)];
         let Some((head, text)) = step.split_once(mark) else {
@@ -44,11 +46,10 @@ fn scenario(id: &str) {
         let found = declaration(&model, name);
         let wanted = [text.to_string(), format!("statement: {text},")][usize::from(exact)].clone();
         assert!(found.contains(&wanted), "{file}: {name} lacks `{text}`");
-        let axioms = found
-            .split_once("axioms: [")
-            .and_then(|(_, rest)| rest.split(']').next());
+        let axioms = found.split("axioms: [").nth(1);
         assert!(!exact || axioms.is_some(), "{name} declares no axioms");
-        for axiom in axioms.unwrap_or("").split(',').map(str::trim) {
+        let axioms = axioms.unwrap_or("").split(']').next().unwrap(); // the list, up to its `]`
+        for axiom in axioms.split(',').map(str::trim) {
             let known = ["", "Classical.choice", "Quot.sound", "propext"].contains(&axiom);
             assert!(known, "{name} rests on `{axiom}`");
         }

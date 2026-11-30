@@ -86,6 +86,9 @@ window.setup = async (name, other, holds = true, lossy = false, { refuse = [], f
     // The engine's rule for letting a space member in is tested in host/test.mjs; here it lets in whoever
     // the page lists in window.admits, and records who asked.
     admitFromSpace: async (_room, asker) => { window.asked.push(hex(asker)); return window.admits.includes(hex(asker)); },
+    // Comms.Channel::proofAccepted as the model states it; the kernel's own answer is checked in host/test.mjs.
+    channelProofAccepted: async ({ signatureValid, signedSender, channelSender, signedReceiver, channelReceiver }) =>
+      Boolean(signatureValid) && hex(signedSender) === hex(channelSender) && hex(signedReceiver) === hex(channelReceiver),
     // The kernel's mayForward is tested in host/test.mjs; here a member that consents may forward.
     mayForward: async (_room, { consented }) => consented && held,
     eventsOf: () => events.slice(),
