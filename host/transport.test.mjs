@@ -917,9 +917,18 @@ test("a call: rings every device, is answered with audio both ways, declined, mi
   // 2. Declined: Bo hangs up while it rings.
   const second = await ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity);
   await until(bo, second, "ringing");
+  const declinedAt = Date.now();
   await bo.tab.evaluate((i) => window.peer.transport.calls.hangUp(i), second);
   await until(ana, second, "ended");
+  assert.ok(Date.now() - declinedAt < 2_000, "a decline ends the call at once, not when the ring runs out");
   assert.equal(await ana.tab.evaluate((i) => window.last(i).reason, second), "declined");
+
+  // 2b. Busy: Bo declines as already in another call, and Ana is told so.
+  const busy = await ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity);
+  await until(bo, busy, "ringing");
+  await bo.tab.evaluate((i) => window.peer.transport.calls.hangUp(i, { busy: true }), busy);
+  await until(ana, busy, "ended");
+  assert.equal(await ana.tab.evaluate((i) => window.last(i).reason, busy), "busy");
 
   // 3. Missed: nobody answers within ringFor (4 s here, 45 s by default).
   const third = await ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity);
