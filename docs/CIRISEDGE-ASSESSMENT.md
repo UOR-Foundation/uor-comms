@@ -40,7 +40,7 @@ memory, off by default, and has no wire protocol for fetching what waits (`src/t
 What it does have is a set of disciplines worth taking, and reading it against our host turned up two gaps
 of our own (section C). Ranked, section F recommends:
 
-1. **Adopt: bind the peer proof to the channel** (E1, now `Comms.Channel::proofAccepted`, adopted as decision 38). Today whoever carries
+1. **Adopt: bind the peer proof to the channel** (E1, now `Comms.Channel::proofAccepted`, adopted as decision 41). Today whoever carries
    the setup can sit between two peers unseen.
 2. **Adopt: seal setup and show an address only to someone with a reason** (E2, `Comms.Setup::mayPublish`,
    `mayRevealAddress`). Today offers and answers, with every IP address in them, cross ntfy.sh in the clear,
@@ -62,7 +62,7 @@ MLS for chat, onion routing and shaped links, replay windows, five-word verifica
 each reason. A post-quantum inner seal on our data channels (E10) is worth doing after E1 and is not
 specified in the model.
 
-E1 was adopted on 2026-11-30 as decision 38: `Comms.Channel`, RK-19, kernel operation 24, and the host's
+E1 was adopted on 2026-11-30 as decision 41: `Comms.Channel`, RK-19, kernel operation 24, and the host's
 proof bound to its channel. 45 more theorems are proposed. All were checked and verified by the hosted
 LexLean prover on 2026-11-30 (section G); only `Comms.ChannelProofs` is in the kernel build.
 
@@ -233,7 +233,7 @@ glare would be the honest complement, as a separate piece of work.
 
 Each names its module, its rules and its theorems. Section G gives the proof status of every theorem.
 
-### E1. Bind the peer proof to the channel (`Comms.Channel::proofAccepted`): adopted, decision 38
+### E1. Bind the peer proof to the channel (`Comms.Channel::proofAccepted`): adopted, decision 41
 
 Each side signs, with its Prism device, the label, the other's nonce, and the two DTLS fingerprints as it
 sees them (its own and the peer's, from the local and remote descriptions). The checker accepts only when the
@@ -350,7 +350,7 @@ As in D, "Encryption". Proposed after E1, as host code; there is no decision for
 
 | Rank | Idea | Verdict | Why |
 |---|---|---|---|
-| 1 | E1 channel-bound proof | Adopted, decision 38 | A real gap (C1) with a small fix and no conflict |
+| 1 | E1 channel-bound proof | Adopted, decision 41 | A real gap (C1) with a small fix and no conflict |
 | 2 | E2 sealed setup, addresses by reason | Adopt now | A real gap (C2); one open question, what an invite link carries |
 | 3 | E5 budgets | Adopt now | Fills a gap `docs/DESIGN.md` names; moves a host constant into the model |
 | 4 | E3 members carry setup | Adapt | Attacks the ntfy.sh rate limit at its source; narrows decision 12 |
@@ -400,7 +400,7 @@ X-Wing and AES-256-GCM are secure, as `docs/STATUS.md` already assumes.
 
 ## H. Decisions for the owner
 
-1. **E2.** E1 is adopted (decision 38). Treat C2 as a defect and adopt E2? It needs a ruling on what an
+1. **E2.** E1 is adopted (decision 41). Treat C2 as a defect and adopt E2? It needs a ruling on what an
    invite link carries, so a link joiner can prove it: today the link carries only the public Prism id, and
    `host/transport.mjs` accepts anyone who comes to a person's own identity topic for that reason.
 2. **E3.** Narrow decision 12 so ntfy.sh carries setup only when no member can?

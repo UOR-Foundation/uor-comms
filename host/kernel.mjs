@@ -62,6 +62,8 @@ export function kernel(dispatch) {
       ask(0x03, [[leftRank, 8], leftAddress, [rightRank, 8], rightAddress]),
     /** What message content is: `message`, `edit`, `reaction`, `newer` (a newer version or kind, `Comms.Content::newer`) or `refused`. */
     content: (contentBytes) => ask(0x0d, [contentBytes]),
+    /** A call's next state, by name, after a signal (`Comms.Call::step`, operation 5): idle, calling, ringing, connected or ended. */
+    callStep: (state, signal) => ask(0x05, [[state, 1], [signal, 1]]),
     /** Whether a member joined at `joinedAt` and gone at `leftAt` holds an epoch's key (`Comms.Epoch::holdsKey`, operation 4). */
     holdsKey: async (joinedAt, leftAt, epoch, historyShared) =>
       (await ask(0x04, [[joinedAt, 8], [leftAt, 8], [epoch, 8], flag(historyShared)])) === "holds",

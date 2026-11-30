@@ -76,6 +76,9 @@ window.setup = async (name, other, holds = true, lossy = false, { refuse = [], f
     },
     receipts: () => [...marks.values()],
     isOpen: () => settings.open,
+    // Comms.Call::step as the model states it; the kernel's own answer is checked in host/test.mjs.
+    callStep: async (state, signal) => ["idle", "calling", "ringing", "connected", "ended"][
+      state >= 4 || signal === 4 ? 4 : state === 0 ? (signal === 0 ? 1 : signal === 1 ? 2 : 0) : state === 1 ? (signal === 3 ? 3 : 1) : state === 2 ? (signal === 2 ? 3 : 2) : 3],
     // A sealed peer sees epoch 1 throughout; the engine's epochs are tested in host/test.mjs.
     encryption: () => ({ sealed: true, epoch: 1 }),
     // The preview of decision 23; the engine's own is tested in host/test.mjs.
@@ -133,7 +136,7 @@ window.setup = async (name, other, holds = true, lossy = false, { refuse = [], f
     rendezvous,
     signer: book,
     verdict,
-    hash, store, helloEvery: 500, pauseAtLeast: 1_000, setupWithin: 10_000, typingFor: 1_500, presentFor: 1_500, forward, admit,
+    hash, store, helloEvery: 500, pauseAtLeast: 1_000, ringFor: 4_000, setupWithin: 10_000, typingFor: 1_500, presentFor: 1_500, forward, admit,
   });
   // Sealed: a keyring whose holders are everyone the room lists (the engine's epochs are tested in host/test.mjs).
   // Its verdict is the real one: refusing a peer here stands in for having no path to it, not for distrust.
@@ -860,5 +863,87 @@ test("on a relay that refuses who asks too often, peers meet, then fall quiet, a
   await bo.tab.evaluate(() => window.peer.transport.start());
   await met();
   for (const side of [ana, bo]) await side.tab.evaluate(() => window.peer.transport.stop());
+  assert.deepEqual(errors, []);
+});
+
+test("a call: rings every device, is answered with audio both ways, declined, missed, and crossed calls leave one", async (t) => {
+  const { url, close } = await serve();
+  t.after(close);
+  // A fake microphone: Chromium's test tone, with no permission prompt.
+  const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+  t.after(() => browser.close());
+  const errors = [];
+  const open = async (name, other) => {
+    const tab = await (await browser.newContext({ permissions: ["microphone"] })).newPage();
+    tab.on("pageerror", (e) => errors.push(e));
+    await tab.goto(url);
+    await tab.waitForFunction(() => window.ready === true);
+    const info = await tab.evaluate(([n, o]) => window.setup(n, o), [name, other]);
+    await tab.evaluate(() => {
+      window.calls = [];
+      window.peer.transport.calls.onCall((c) => window.calls.push({ ...c, remote: null, audio: c.remote ? c.remote.getAudioTracks().length : 0 }));
+      window.mic = () => navigator.mediaDevices.getUserMedia({ audio: true });
+      window.last = (id) => window.calls.filter((c) => c.id === id).at(-1);
+    });
+    return { tab, info };
+  };
+  const ana = await open("ana", ["bo"]);
+  const bo = await open("bo", ["ana"]);
+  await bo.tab.evaluate((l) => window.accept(l), await ana.tab.evaluate(() => window.invite()));
+  await Promise.all([ana, bo].map(({ tab }) => tab.evaluate(() => window.peer.transport.start())));
+  for (const [a, b] of [[ana, bo], [bo, ana]]) await a.tab.waitForFunction((i) => window.peer.transport.peers().includes(i), b.info.identity, { timeout: 30_000 });
+  const state = (side, id) => side.tab.evaluate((i) => window.last(i)?.state ?? null, id);
+  const until = (side, id, want) => side.tab.waitForFunction(([i, w]) => window.last(i)?.state === w, [id, want], { timeout: 20_000 });
+
+  // 1. Ana calls, Bo's device rings, Bo accepts: connected, and each hears the other.
+  const first = await ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity);
+  assert.equal(await state(ana, first), "calling");
+  await until(bo, first, "ringing");
+  await bo.tab.evaluate(async (i) => window.peer.transport.calls.accept(i, await window.mic()), first);
+  await until(bo, first, "connected");
+  await until(ana, first, "connected");
+  // The other side's audio arrives as a track that is not muted once packets flow.
+  for (const side of [ana, bo]) {
+    await side.tab.waitForFunction((i) => {
+      const c = window.peer.transport.calls.list().find((x) => x.id === i);
+      return c?.remote && c.remote.getAudioTracks().some((track) => track.readyState === "live" && !track.muted);
+    }, first, { timeout: 20_000 });
+  }
+  await ana.tab.evaluate((i) => window.peer.transport.calls.hangUp(i), first);
+  await until(ana, first, "ended");
+  await until(bo, first, "ended");
+  assert.equal(await bo.tab.evaluate((i) => window.last(i).reason, first), "hung up");
+
+  // 2. Declined: Bo hangs up while it rings.
+  const second = await ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity);
+  await until(bo, second, "ringing");
+  await bo.tab.evaluate((i) => window.peer.transport.calls.hangUp(i), second);
+  await until(ana, second, "ended");
+  assert.equal(await ana.tab.evaluate((i) => window.last(i).reason, second), "declined");
+
+  // 3. Missed: nobody answers within ringFor (4 s here, 45 s by default).
+  const third = await ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity);
+  await until(bo, third, "ringing");
+  await until(ana, third, "ended");
+  await until(bo, third, "ended");
+  assert.deepEqual([await ana.tab.evaluate((i) => window.last(i).reason, third), await bo.tab.evaluate((i) => window.last(i).reason, third)], ["missed", "missed"]);
+
+  // 4. Both call at once. Whichever way the rings cross (one start may even find the other's ring already
+  // there and be refused as busy), exactly one call is left: calling on one side, ringing on the other.
+  await Promise.allSettled([
+    ana.tab.evaluate(async (b) => window.peer.transport.calls.start(b, await window.mic()), bo.info.identity),
+    bo.tab.evaluate(async (a) => window.peer.transport.calls.start(a, await window.mic()), ana.info.identity),
+  ]);
+  const live = (side) => side.tab.evaluate(() => window.peer.transport.calls.list().filter((c) => c.state !== "ended").map((c) => [c.id, c.state]));
+  let left = [];
+  for (const until = Date.now() + 15_000; Date.now() < until; await new Promise((r) => setTimeout(r, 250))) {
+    const [a, b] = [await live(ana), await live(bo)];
+    left = [...a, ...b];
+    const ids = new Set(left.map(([id]) => id));
+    if (ids.size === 1 && left.length === 2 && left.map(([, st]) => st).sort().join() === "calling,ringing") break;
+  }
+  assert.equal(new Set(left.map(([id]) => id)).size, 1, JSON.stringify(left));
+  assert.deepEqual(left.map(([, st]) => st).sort(), ["calling", "ringing"]);
+  for (const side of [ana, bo]) await side.tab.evaluate(() => { for (const c of window.peer.transport.calls.list()) window.peer.transport.calls.hangUp(c.id); window.peer.transport.stop(); });
   assert.deepEqual(errors, []);
 });

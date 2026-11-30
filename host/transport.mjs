@@ -13,11 +13,12 @@
 // identity. After that, each side offers the addresses it holds per room, and sends what the other
 // lacks; new events follow as they are admitted. A member relays what it admits to the members it
 // is connected to, so two members need not be connected to each other.
+import { callLayer } from "./calls.mjs";
 import { ACTION, decode, hex } from "./event.mjs";
 
 const encoder = new TextEncoder();
 const DOMAIN = "uor-comms rendezvous v1";
-// v2 signs the channel too (`Comms.Channel::proofAccepted`, decision 38): a v1 proof is refused.
+// v2 signs the channel too (`Comms.Channel::proofAccepted`, decision 41): a v1 proof is refused.
 const PROOF = encoder.encode("uor-comms peer proof v2");
 const HOUR = 3_600_000;
 const SHARED = new Set([1, 2]); // invited, joined
@@ -89,10 +90,12 @@ export function ntfyRendezvous({ base = "https://ntfy.sh", fetcher = globalThis.
 export function webrtcTransport({
   rendezvous, signer, verdict, hash, store,
   RTCPeerConnectionClass = globalThis.RTCPeerConnection,
-  iceServers = PUBLIC_STUN, helloEvery = 10_000, setupWithin = 15_000, typingFor = 6_000, presentFor = 60_000, pauseAtLeast = 30_000, forward = false, admit = false, now = () => Date.now(),
+  iceServers = PUBLIC_STUN, helloEvery = 10_000, setupWithin = 15_000, typingFor = 6_000, presentFor = 60_000, pauseAtLeast = 30_000, ringFor = 45_000, forward = false, admit = false, now = () => Date.now(),
   random = (n) => crypto.getRandomValues(new Uint8Array(n)),
 }) {
   const self = hex(random(16));
+  // One-to-one calls over the peers' own connections (host/calls.mjs); each step is the kernel's (operation 5).
+  const callsLayer = callLayer({ step: (state, signal) => engine.callStep(state, signal), self, random, now, ringFor });
   const peers = new Map(); // session id -> peer
   let topics = new Set(); // topic names heard now
   let ownTopics = new Set(); // this identity's own topics, this hour and the last
@@ -340,7 +343,7 @@ export function webrtcTransport({
     peers.delete(id);
     try { peer.pc.close(); } catch { /* already closed */ }
     setStatus();
-    if (peer.identity) hurry(); // someone known was lost: look for them again soon
+    if (peer.identity) { callsLayer.lost(peer); hurry(); } // someone known was lost: their calls end, and they are looked for again
   }
 
   async function onPeerMessage(peer, data) {
@@ -381,6 +384,8 @@ export function webrtcTransport({
         || engine.rooms().some((r) => engine.members(r).some((m) => m.member === who && SHARED.has(m.status)));
       if (!known) { strangers.set(peer.id, { until: now() + STRANGER_FOR, who }); return drop(peer.id); }
       peer.identity = who;
+      peer.send = (m) => send(peer, m);
+      callsLayer.attach(peer);
       setStatus();
       // What arrived before this side had checked the proof is handled now, in order.
       if (engine.keys) sendKem(peer, await engine.keys.record());
@@ -517,6 +522,7 @@ export function webrtcTransport({
     }
     // Only from a peer that may see the room, and for its own proven identity.
     if (message.t === "presence" && sharesARoom(peer)) return heardPresent(peer.identity, message.on === true);
+    if (message.t === "call" || message.t === "sdp") return callsLayer.receive(peer, message);
     if (message.t === "typing" && mayShare(peer, unb64(message.room))) typed(hex(unb64(message.room)), peer.identity, Boolean(message.on));
   }
 
@@ -917,5 +923,7 @@ export function webrtcTransport({
     onDelivered(listener) { deliveryListeners.add(listener); return () => deliveryListeners.delete(listener); },
     /** The identities of the proven peers connected now. */
     peers: () => [...peers.values()].filter((p) => p.identity).map((p) => p.identity),
+    /** One-to-one calls (host/calls.mjs): start, accept, hangUp, list, onCall. */
+    calls: callsLayer.api((withHex) => [...peers.values()].filter((p) => p.identity === withHex && p.channel?.readyState === "open")),
   };
 }
