@@ -243,6 +243,18 @@ test("a page can load every engine module: no import or from stands before a quo
   for (const name of MODULES) {
     assert.deepEqual(refused(await readFile(new URL(name, import.meta.url), "utf8")), [], name);
   }
+  // Every module a published module imports is published too: a page loads only what the manifest names
+  // (#71 imported calls.mjs, which was not, and its version loaded nowhere).
+  const lock = JSON.parse(await readFile(new URL("./vendor/noble/noble.lock", import.meta.url), "utf8"));
+  const published = new Set([...MODULES, ...Object.keys(lock.files).map((f) => "vendor/noble/" + f)]);
+  for (const name of MODULES) {
+    for (const l of (await readFile(new URL(name, import.meta.url), "utf8")).split("\n")) {
+      const m = l.match(line);
+      if (!m) continue;
+      const target = new URL(m[4], new URL(name, "file:///host/")).pathname.replace(/^\/host\//, "");
+      assert.ok(published.has(target), `${name} imports ${m[4]}, which is not published`);
+    }
+  }
   // The rule does refuse what it is for: a list naming a field with that word, a dynamic import, a bare specifier.
   const [word, verb] = ["fr" + "om", "imp" + "ort"];
   assert.equal(refused(`const FIELDS = ["room", "${word}", "device"];`).length, 1);
@@ -732,7 +744,7 @@ test("content of a newer version or unknown kind is listed as unknown, not lost,
   const room = await ada.engine.createDirect(ben.identity);
   await ben.engine.join(room);
   const later = Uint8Array.from([2, 1, ...new Uint8Array(8), 0, 0, 0, 0, 0, 0, 0, 1, 104, 0]);
-  const unknownKind = Uint8Array.from([1, 16, ...new Uint8Array(8), 0]);
+  const unknownKind = Uint8Array.from([1, 17, ...new Uint8Array(8), 0]);
   await assert.rejects(ada.engine.send(room, later), { reason: "content" });
   // A newer engine wrote them: the events are admitted, and the content shows as a placeholder.
   for (const bytes of [later, unknownKind]) {
@@ -745,7 +757,7 @@ test("content of a newer version or unknown kind is listed as unknown, not lost,
     assert.equal((await ben.engine.receive({ address: hash(event), bytes: event, signature })).admitted, true);
   }
   const { messages } = await ben.engine.messages(room);
-  assert.deepEqual(messages.map((m) => [m.unknown, m.version, m.kind]), [[true, 2, 1], [true, 1, 16]]);
+  assert.deepEqual(messages.map((m) => [m.unknown, m.version, m.kind]), [[true, 2, 1], [true, 1, 17]]);
 });
 
 test("kinds 4 to 9: the kernel reads an emote, a thread message, a contact card, a location, a pin and an unpin, and refuses the rest", async () => {
@@ -785,7 +797,7 @@ test("kinds 4 to 9: the kernel reads an emote, a thread message, a contact card,
   assert.deepEqual([card.kind, card.text, card.mentions.map(hex)], [KIND.contact, "a link", [hex(person)]]);
   assert.deepEqual([decodeContent(pin).kind, hex(decodeContent(pin).relates)], [KIND.pin, hex(target)]);
   // The first kind this engine does not know is newer, not refused.
-  assert.equal(await kernel.content(Uint8Array.from([1, 16, ...new Uint8Array(8), 0])), "newer");
+  assert.equal(await kernel.content(Uint8Array.from([1, 17, ...new Uint8Array(8), 0])), "newer");
 });
 
 test("a location's text is one geo URI: written with at most six decimals, read back, and refused out of range", () => {
@@ -1568,4 +1580,29 @@ test("a call's every step is the kernel's: Comms.Call::step for each of five sta
   for (let state = 0; state < 5; state++) for (let signal = 0; signal < 5; signal++) {
     assert.equal(await ada.engine.callStep(state, signal), names[model(state, signal)], `state ${state}, signal ${signal}`);
   }
+});
+
+test("the kernel reads a call record and refuses one that breaks its rules (decision 40)", async () => {
+  const { CALL } = await import("./content.mjs");
+  const at = (fields) => kernel.content(encodeContent({ kind: KIND.call, sent: 1_800_000_000_000, ...fields }));
+  assert.equal(await at({ outcome: CALL.answered, duration: 185 }), "call");
+  assert.equal(await at({ outcome: CALL.missed }), "call");
+  assert.equal(await at({ outcome: CALL.declined, video: true }), "call");
+  assert.equal(await at({ outcome: CALL.missed, duration: 5 }), "refused"); // only an answered call has a length
+  assert.equal(await at({ outcome: CALL.answered, duration: 86_401 }), "refused"); // a day at most
+  assert.equal(await at({ outcome: 4 }), "refused");
+  assert.equal(await at({ outcome: CALL.answered, relates: hash(text("a message")) }), "refused"); // it answers no message
+  const record = encodeContent({ kind: KIND.call, sent: 1, outcome: CALL.answered, duration: 3 });
+  assert.equal(await kernel.content(record.slice(0, -1)), "refused"); // one byte short
+  assert.equal(decodeContent(record).duration, 3);
+  // A record sent in a chat is a row of its own in messages, and counts as unread for the other side.
+  const wire = direct();
+  const [ada, ben] = [await peer("ada", wire), await peer("ben", wire)];
+  const room = await ada.engine.createDirect(ben.identity);
+  await ben.engine.join(room);
+  await ada.engine.send(room, encodeContent({ kind: KIND.call, sent: 1_800_000_000_000, outcome: CALL.missed }));
+  for (const e of ben.engine.timeline(room, { limit: 1000 }).events) if (e.action === ACTION.send) await ben.engine.content(e.content);
+  const rows = (await ben.engine.messages(room)).messages;
+  assert.deepEqual(rows.map((m) => m.call), [{ outcome: CALL.missed, video: false, duration: 0 }]);
+  assert.equal((await ben.engine.unread(room)).count, 1);
 });

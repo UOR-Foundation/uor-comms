@@ -148,6 +148,11 @@ export function callLayer({ step, self, random, now = () => Date.now(), ringFor 
         return;
       }
       if (m.s === "hangup") {
+        // A device ringing declined: the call ends at once, and the person's other devices stop ringing.
+        if (c.role === "caller" && c.state === STATE.calling && c.rung.has(peer)) {
+          c.reason ??= m.reason ?? "declined";
+          return end(c, "elsewhere");
+        }
         c.reason ??= m.reason ?? (c.state === STATE.ringing ? "missed" : "hung up");
         if (c.peer === peer || c.role === "callee") await move(c, SIGNAL.hangUp);
       }
@@ -173,11 +178,11 @@ export function callLayer({ step, self, random, now = () => Date.now(), ringFor 
         c.local = local;
         if (await move(c, SIGNAL.accept)) c.peer.send({ t: "call", id, s: "accept" }); // its media goes out on the caller's offer
       },
-      /** Ends a call: declining while it rings, cancelling while it calls, hanging up once connected. */
-      async hangUp(id) {
+      /** Ends a call: declining while it rings (as busy, when this side is in another call), cancelling while it calls, hanging up once connected. */
+      async hangUp(id, { busy = false } = {}) {
         const c = calls.get(id);
         if (!c) return;
-        await end(c, c.state === STATE.ringing ? "declined" : c.state === STATE.calling ? "cancelled" : "hung up");
+        await end(c, c.state === STATE.ringing ? (busy ? "busy" : "declined") : c.state === STATE.calling ? "cancelled" : "hung up");
       },
       /** Every call this page knows, newest last. */
       list: () => [...calls.values()].map(view),

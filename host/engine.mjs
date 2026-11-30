@@ -997,6 +997,7 @@ export function open({ identity, device, kernel, hash, store, signer, verdict, t
           kind: content.kind, text: content.text, mentions: content.mentions, everyone: content.everyone, forwarded: content.forwarded,
           replyTo: threaded ? null : content.relates, thread: threaded ? content.relates : null, replies: 0, lastReply: null,
           contact: content.kind === KIND.contact ? content.mentions[0] : null, location,
+          call: content.kind === KIND.call ? { outcome: content.outcome, video: content.video, duration: content.duration } : null,
           poll: asked && { question: asked.question, options: asked.options, many: content.kind === KIND.pollMany,
             votes: asked.options.map(() => []), ended: null, mine: [], mineEvents: [] },
           edited: null, reactions: {}, mine: {} };

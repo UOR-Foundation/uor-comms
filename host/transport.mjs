@@ -14,6 +14,7 @@
 // lacks; new events follow as they are admitted. A member relays what it admits to the members it
 // is connected to, so two members need not be connected to each other.
 import { callLayer } from "./calls.mjs";
+import { CALL, KIND, encodeContent } from "./content.mjs";
 import { ACTION, decode, hex } from "./event.mjs";
 
 const encoder = new TextEncoder();
@@ -747,6 +748,16 @@ export function webrtcTransport({
     /** Called by `open`: from here on the transport knows the engine it serves. */
     bind(api) {
       engine = api;
+      // A finished or missed call leaves a sealed record in the chat, sent by the caller (decision 40). A call
+      // that yielded to a crossing one, or never rang, leaves none; nor does one with no direct chat to hold it.
+      callsLayer.api(() => []).onCall(async (c) => {
+        if (c.state !== "ended" || c.role !== "caller" || c.reason === "crossed") return;
+        const room = engine.findDirect?.(unhexId(c.with));
+        if (!room) return;
+        const outcome = c.connectedAt ? CALL.answered : c.reason === "declined" ? CALL.declined : c.reason === "missed" ? CALL.missed : CALL.cancelled;
+        const duration = c.connectedAt ? Math.min(86_400, Math.round((c.endedAt - c.connectedAt) / 1000)) : 0;
+        await engine.send(room, encodeContent({ kind: KIND.call, sent: c.endedAt, outcome, video: c.video, duration })).catch(() => {});
+      });
       // A wrap made here or received goes on to every connected peer that may see its room.
       engine.keys?.onWrap((w) => { for (const peer of peers.values()) sendWrap(peer, w); refreshTopics(); });
       engine.notes?.onNote(async (n) => {

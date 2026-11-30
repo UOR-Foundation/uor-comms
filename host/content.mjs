@@ -5,12 +5,14 @@
 // Layout, every number big-endian:
 //   version 1 byte (1) | kind 1 byte (1 message, 2 edit, 3 reaction, 4 emote, 5 thread message,
 //   6 contact card, 7 location, 8 pin, 9 unpin, 10 poll with one answer, 11 poll with many, 12 vote,
-//   13 end of a poll, 14 lists a room, 15 unlists a room) | sent 8 bytes (ms since 1970)
+//   13 end of a poll, 14 lists a room, 15 unlists a room, 16 a call record) | sent 8 bytes (ms since 1970)
 //   relates 1 byte (0 or 1) | the related event's address, 32 bytes, only when relates is 1
 //   kind 3 or 12: key length 1 byte (1 to 32) | key bytes. A vote (12) names its poll, and its key is the
 //                 numbers of the options chosen, from 1, ascending, with commas: `2` or `1,3`
 //   kind 8, 9 or 13: nothing more: a pin, an unpin and the end of a poll name their message and say nothing else
 //   kind 14 or 15: nothing more either: in a space, the address named is a room's, listed or unlisted
+//   kind 16, a call record (decision 40): names no message | outcome 1 byte (0 answered, 1 missed, 2 declined,
+//                3 cancelled) | video 1 byte (0 or 1) | duration 4 bytes (seconds, at most 86,400; 0 unless answered)
 //   kind 10 or 11: laid out as a message; the text is the question and then 2 to 12 options, one a line;
 //   a poll answers no message and carries no attachment
 //   kinds 1, 2 and 4 to 7, one layout: a thread message (5) names its thread's first message; a contact
@@ -24,11 +26,13 @@
 //                  2 audio, 3 file) | width 4 | height 4 | duration 4 (ms) | thumbnail address 32 (zero: none)
 // Nothing follows.
 
-export const KIND = Object.freeze({ message: 1, edit: 2, reaction: 3, emote: 4, thread: 5, contact: 6, location: 7, pin: 8, unpin: 9, poll: 10, pollMany: 11, vote: 12, pollEnd: 13, lists: 14, unlists: 15 });
+export const KIND = Object.freeze({ message: 1, edit: 2, reaction: 3, emote: 4, thread: 5, contact: 6, location: 7, pin: 8, unpin: 9, poll: 10, pollMany: 11, vote: 12, pollEnd: 13, lists: 14, unlists: 15 , call: 16 });
 /** The kinds a page shows as a row: a message and the kinds laid out like one. An edit and a reaction change a row; a pin and an unpin mark one. */
-export const ROWS = Object.freeze([KIND.message, KIND.emote, KIND.thread, KIND.contact, KIND.location, KIND.poll, KIND.pollMany]);
+export const ROWS = Object.freeze([KIND.message, KIND.emote, KIND.thread, KIND.contact, KIND.location, KIND.poll, KIND.pollMany, KIND.call]);
 const MARKS = Object.freeze([KIND.pin, KIND.unpin, KIND.pollEnd, KIND.lists, KIND.unlists]);
 const KEYED = Object.freeze([KIND.reaction, KIND.vote]);
+/** How a call ended, in a call record. */
+export const CALL = Object.freeze({ answered: 0, missed: 1, declined: 2, cancelled: 3 });
 export const POLL_OPTIONS_MIN = 2;
 export const POLL_OPTIONS_MAX = 12;
 export const ATTACHMENT = Object.freeze({ image: 0, video: 1, audio: 2, file: 3 });
@@ -45,7 +49,7 @@ function compare(left, right) {
 
 /** Content fields to bytes. Text is normalised to NFC and CRLF to LF; mentions are sorted. */
 export function encodeContent({ kind = KIND.message, sent = 0, relates = null, text = "", key = "",
-  mentions = [], everyone = false, forwarded = false, attachments = [] }) {
+  mentions = [], everyone = false, forwarded = false, attachments = [], outcome = 0, video = false, duration = 0 }) {
   const out = [1, kind];
   const time = new DataView(new ArrayBuffer(8));
   time.setBigUint64(0, BigInt(sent));
@@ -53,6 +57,12 @@ export function encodeContent({ kind = KIND.message, sent = 0, relates = null, t
   out.push(relates ? 1 : 0);
   if (relates) out.push(...relates);
   if (MARKS.includes(kind)) return Uint8Array.from(out);
+  if (kind === KIND.call) {
+    const seconds = new DataView(new ArrayBuffer(4));
+    seconds.setUint32(0, duration);
+    out.push(outcome, video ? 1 : 0, ...new Uint8Array(seconds.buffer));
+    return Uint8Array.from(out);
+  }
   if (KEYED.includes(kind)) {
     const bytes = encoder.encode(key.normalize("NFC"));
     out.push(bytes.length, ...bytes);
@@ -86,6 +96,7 @@ export function decodeContent(bytes) {
     if (relates) at = 43;
     const content = { version: bytes[0], kind: bytes[1], sent: view.getBigUint64(2), relates };
     if (MARKS.includes(content.kind)) return content;
+    if (content.kind === KIND.call) return { ...content, outcome: bytes[at], video: bytes[at + 1] === 1, duration: view.getUint32(at + 2) };
     if (KEYED.includes(content.kind)) {
       return { ...content, key: decoder.decode(bytes.slice(at + 1, at + 1 + bytes[at])) };
     }
