@@ -1521,3 +1521,16 @@ test("publishing the same files from a later commit keeps the version's manifest
   assert.notEqual(third.latest, index.latest);
   assert.equal(JSON.parse(await get(at(dir, "third", "engine", third.latest, "manifest.json"), "utf8")).commit, "d00d");
 });
+
+test("a call's every step is the kernel's: Comms.Call::step for each of five states and five signals", async () => {
+  const wire = direct();
+  const ada = await peer("ada", wire);
+  const names = ["idle", "calling", "ringing", "connected", "ended"];
+  // The model's rule, stated once here to compare: ended stays ended, a hang-up ends, idle calls or rings,
+  // calling connects only when answered, ringing connects only by accepting.
+  const model = (state, signal) => (state >= 4 || signal === 4 ? 4 : state === 0 ? (signal === 0 ? 1 : signal === 1 ? 2 : 0)
+    : state === 1 ? (signal === 3 ? 3 : 1) : state === 2 ? (signal === 2 ? 3 : 2) : 3);
+  for (let state = 0; state < 5; state++) for (let signal = 0; signal < 5; signal++) {
+    assert.equal(await ada.engine.callStep(state, signal), names[model(state, signal)], `state ${state}, signal ${signal}`);
+  }
+});
