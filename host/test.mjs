@@ -732,7 +732,7 @@ test("content of a newer version or unknown kind is listed as unknown, not lost,
   const room = await ada.engine.createDirect(ben.identity);
   await ben.engine.join(room);
   const later = Uint8Array.from([2, 1, ...new Uint8Array(8), 0, 0, 0, 0, 0, 0, 0, 1, 104, 0]);
-  const unknownKind = Uint8Array.from([1, 16, ...new Uint8Array(8), 0]);
+  const unknownKind = Uint8Array.from([1, 17, ...new Uint8Array(8), 0]);
   await assert.rejects(ada.engine.send(room, later), { reason: "content" });
   // A newer engine wrote them: the events are admitted, and the content shows as a placeholder.
   for (const bytes of [later, unknownKind]) {
@@ -745,7 +745,7 @@ test("content of a newer version or unknown kind is listed as unknown, not lost,
     assert.equal((await ben.engine.receive({ address: hash(event), bytes: event, signature })).admitted, true);
   }
   const { messages } = await ben.engine.messages(room);
-  assert.deepEqual(messages.map((m) => [m.unknown, m.version, m.kind]), [[true, 2, 1], [true, 1, 16]]);
+  assert.deepEqual(messages.map((m) => [m.unknown, m.version, m.kind]), [[true, 2, 1], [true, 1, 17]]);
 });
 
 test("kinds 4 to 9: the kernel reads an emote, a thread message, a contact card, a location, a pin and an unpin, and refuses the rest", async () => {
@@ -785,7 +785,7 @@ test("kinds 4 to 9: the kernel reads an emote, a thread message, a contact card,
   assert.deepEqual([card.kind, card.text, card.mentions.map(hex)], [KIND.contact, "a link", [hex(person)]]);
   assert.deepEqual([decodeContent(pin).kind, hex(decodeContent(pin).relates)], [KIND.pin, hex(target)]);
   // The first kind this engine does not know is newer, not refused.
-  assert.equal(await kernel.content(Uint8Array.from([1, 16, ...new Uint8Array(8), 0])), "newer");
+  assert.equal(await kernel.content(Uint8Array.from([1, 17, ...new Uint8Array(8), 0])), "newer");
 });
 
 test("a location's text is one geo URI: written with at most six decimals, read back, and refused out of range", () => {
