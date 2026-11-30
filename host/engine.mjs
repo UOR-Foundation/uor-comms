@@ -881,6 +881,8 @@ export function open({ identity, device, kernel, hash, store, signer, verdict, t
       const found = [...rooms.values()].find((room) => room.direct && room.direct.map(hex).sort().join() === pair);
       return found?.id ?? null;
     },
+    /** A call's next state after a signal, as the kernel answers it (operation 5); the transport's calls ask it. */
+    callStep: (state, signal) => kernel.callStep(state, signal),
     /** The keyring, or null: the transport passes its records and wraps on. */
     keys: ring,
     /** The profile book (host/profiles.mjs), or null: names and pictures, passed on by the transport. */
