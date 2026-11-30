@@ -1560,14 +1560,18 @@ test("the kernel reads a call record and refuses one that breaks its rules (deci
   const record = encodeContent({ kind: KIND.call, sent: 1, outcome: CALL.answered, duration: 3 });
   assert.equal(await kernel.content(record.slice(0, -1)), "refused"); // one byte short
   assert.equal(decodeContent(record).duration, 3);
-  // A record sent in a chat is a row of its own in messages, and counts as unread for the other side.
+  // A record sent in a chat is a row of its own in messages; only a missed or cancelled one counts as unread
+  // for the other side (decision 41).
   const wire = direct();
   const [ada, ben] = [await peer("ada", wire), await peer("ben", wire)];
   const room = await ada.engine.createDirect(ben.identity);
   await ben.engine.join(room);
-  await ada.engine.send(room, encodeContent({ kind: KIND.call, sent: 1_800_000_000_000, outcome: CALL.missed }));
+  const outcomes = [CALL.answered, CALL.missed, CALL.declined, CALL.cancelled];
+  for (const outcome of outcomes) {
+    await ada.engine.send(room, encodeContent({ kind: KIND.call, sent: 1_800_000_000_000, outcome, duration: outcome === CALL.answered ? 60 : 0 }));
+  }
   for (const e of ben.engine.timeline(room, { limit: 1000 }).events) if (e.action === ACTION.send) await ben.engine.content(e.content);
   const rows = (await ben.engine.messages(room)).messages;
-  assert.deepEqual(rows.map((m) => m.call), [{ outcome: CALL.missed, video: false, duration: 0 }]);
-  assert.equal((await ben.engine.unread(room)).count, 1);
+  assert.deepEqual(rows.map((m) => m.call.outcome), outcomes);
+  assert.equal((await ben.engine.unread(room)).count, 2);
 });
