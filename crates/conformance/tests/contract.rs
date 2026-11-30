@@ -11,12 +11,9 @@
 //!   text, which is how the kernel's answers are tied to the functions the
 //!   theorems are about.
 //!
-//! A weakened statement, an added axiom or an answer decided some other way
-//! would still verify, and would no longer be the claim the ID makes.
+//! A weakened statement, an added axiom or another answer would verify and not be the ID's claim.
 //!
-//! The file keeps the name it had for the template's sample app: `audit-prism`
-//! admits no new non-Prism file, and the pins live in the scenarios so that
-//! this file only shrinks.
+//! It keeps the sample app's name, as `audit-prism` admits no new non-Prism file.
 
 fn read(path: &str) -> String {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
