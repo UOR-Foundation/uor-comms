@@ -1,6 +1,7 @@
-![UOR Comms provisional banner: modeled peer messaging, not approved](assets/readme-banner-PLACEHOLDER.png)
-
-*Illustrative UOR Comms placeholder artwork, pending UOR Foundation brand approval.*
+<picture>
+  <source srcset="assets/readme-banner.webp" type="image/webp">
+  <img src="assets/readme-banner.png" alt="UOR Comms: Peer messaging, UOR Foundation" width="100%">
+</picture>
 
 # UOR Comms
 
